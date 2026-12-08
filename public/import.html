@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>أكاديمية ثمار — استيراد البيانات</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14202B;--slate:#3A4C5A;--mute:#7A8B98;--line:#DDE3E7;--paper:#fff;--canvas:#EEF1F3;
+ --marigold:#E8A317;--marigold-soft:#FDF3DC;--go:#17855A;--go-soft:#E3F3EC;
+ --alert:#C0442F;--alert-soft:#FBEAE6;--r:12px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--canvas);font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;
+ color:var(--ink);font-size:15px}
+header{background:var(--ink);color:#fff;padding:14px 0;margin-bottom:20px}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px 50px}
+header .wrap{display:flex;align-items:center;gap:12px;padding-bottom:0}
+header b{font-size:17px;font-weight:600;flex:1}
+header a{background:#22364A;color:#B9CCD9;font-size:13px;padding:8px 13px;border-radius:9px;
+ text-decoration:none}
+h1{font-size:22px;font-weight:600;margin-bottom:6px}
+p.lede{color:var(--slate);font-size:14px;line-height:1.75;margin-bottom:16px;max-width:70ch}
+.tabs{display:flex;gap:6px;margin-bottom:18px;flex-wrap:wrap}
+.tabs button{border:1px solid var(--line);background:var(--paper);font-family:inherit;
+ font-size:14.5px;padding:10px 18px;border-radius:10px;cursor:pointer;color:var(--slate);font-weight:500}
+.tabs button.on{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);
+ padding:16px;margin-bottom:16px}
+.card h2{font-size:15px;font-weight:600;margin-bottom:10px}
+textarea{width:100%;min-height:200px;padding:12px;border:1px solid var(--line);border-radius:10px;
+ font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:14px;line-height:1.8;
+ background:var(--paper);color:var(--ink);resize:vertical;direction:rtl;text-align:right}
+textarea:focus{outline:2px solid var(--ink);outline-offset:-1px}
+button.b{border:0;border-radius:9px;padding:11px 20px;font-family:inherit;font-size:15px;
+ font-weight:600;background:var(--ink);color:#fff;cursor:pointer}
+button.b.ghost{background:transparent;color:var(--slate);border:1px solid var(--line);font-weight:500}
+button.b.go{background:var(--go)}
+button.b:disabled{background:#C3CCD2;cursor:default}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:right;font-weight:600;color:var(--slate);font-size:12.5px;padding:9px;
+ background:#F7F9FA;border-bottom:1px solid var(--line)}
+td{padding:9px;border-bottom:1px solid #F1F4F6}
+.chip{font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:6px;display:inline-block}
+.chip.ok{background:var(--go-soft);color:var(--go)}
+.chip.bad{background:var(--alert-soft);color:var(--alert)}
+.chip.warn{background:var(--marigold-soft);color:#8A6000}
+.msg{padding:12px 15px;border-radius:9px;font-size:14px;margin-bottom:14px;display:none}
+.msg.err{background:var(--alert-soft);color:var(--alert);display:block}
+.msg.ok{background:var(--go-soft);color:var(--go);display:block}
+.hint{font-size:12.5px;color:var(--mute);line-height:1.8;margin-top:10px}
+.sample{background:var(--canvas);border-radius:9px;padding:12px 14px;font-size:13.5px;
+ line-height:1.9;font-family:ui-monospace,"SF Mono",Menlo,monospace;margin:10px 0;direction:rtl}
+.hide{display:none}
+footer{text-align:center;padding:26px 16px 34px;font-size:13px;color:var(--mute);line-height:1.8}
+footer .s{color:var(--slate);font-weight:500}
+</style>
+</head>
+<body>
+
+<header><div class="wrap"><b>استيراد البيانات</b><a href="/admin">رجوع للوحة الإدارة</a></div></header>
+
+<div class="wrap">
+  <div class="msg" id="msg"></div>
+  <h1>إدخال الكشوف دفعة واحدة</h1>
+  <p class="lede">الصق البيانات من الإكسل أو اكتبها سطرًا لكل شخص. ستُعرض عليك مراجعة
+    قبل الحفظ، ولن يُحفظ شيء حتى تضغط «تأكيد الحفظ».</p>
+
+  <div class="tabs">
+    <button id="t-students" class="on" onclick="setTab('students')">الطلاب</button>
+    <button id="t-guardians" onclick="setTab('guardians')">أولياء الأمور</button>
+  </div>
+
+  <div class="card">
+    <h2 id="cardTitle">الطلاب</h2>
+    <div id="sample" class="sample"></div>
+    <textarea id="data" placeholder="الصق البيانات هنا"></textarea>
+    <div class="hint" id="hint"></div>
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+      <button class="b" onclick="preview()">مراجعة</button>
+      <button class="b ghost" onclick="$('data').value='';$('out').innerHTML=''">مسح</button>
+    </div>
+  </div>
+
+  <div id="out"></div>
+</div>
+
+<footer><div class="s">صدقة جارية، نسألكم الدعاء</div><div>أكاديمية ثمار</div></footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const AR = n => String(n ?? '').replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+
+let TAB = 'students', ROWS = [];
+
+const WHY = {
+  duplicate:'مسجل بالفعل',
+  no_class:'لم يُذكر الفصل',
+  new_class:'فصل جديد — سيُنشأ',
+  bad_phone:'رقم غير صحيح'
+};
+const ERRORS = { no_rows:'لم يُقرأ أي سطر صالح' };
+const say = (t, ok) => { const m = $('msg'); m.textContent = ERRORS[t] || t;
+  m.className = 'msg ' + (ok ? 'ok' : 'err');
+  clearTimeout(say._t); say._t = setTimeout(() => m.className = 'msg', 5000);
+  window.scrollTo({top:0, behavior:'smooth'}); };
+
+async function api(path, body) {
+  const r = await fetch('/api/admin' + path, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+  if (r.status === 401) { location.href = '/admin'; throw new Error('unauthorized'); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'error');
+  return d;
+}
+
+function setTab(t) {
+  TAB = t;
+  ['students','guardians'].forEach(x => $('t-' + x).classList.toggle('on', x === t));
+  $('out').innerHTML = '';
+  $('data').value = '';
+  if (t === 'students') {
+    $('cardTitle').textContent = 'الطلاب';
+    $('sample').innerHTML = 'الاسم، الفصل — سطر لكل طالب:<br><br>' +
+      'يوسف أحمد محمد، 4B<br>عمر أحمد محمد، 2A<br>سارة خالد إبراهيم، 1C';
+    $('hint').textContent = 'الفاصلة أو علامة الجدولة تفصل بين الاسم والفصل. ' +
+      'أي فصل غير موجود سيُنشأ تلقائيًا بعد موافقتك.';
+  } else {
+    $('cardTitle').textContent = 'أولياء الأمور';
+    $('sample').innerHTML = 'الاسم، رقم الهاتف — سطر لكل ولي أمر:<br><br>' +
+      'أحمد محمد علي، 01012345678<br>منى سعيد، 01122223344';
+    $('hint').textContent = 'بعد الاستيراد اربط كل ولي أمر بأبنائه من صفحة أولياء الأمور، ' +
+      'ثم أرسل له رابط التسجيل.';
+  }
+}
+
+function parse() {
+  return $('data').value.split('\n')
+    .map(l => l.trim()).filter(Boolean)
+    .map(l => {
+      const parts = l.split(/[،,\t;]+/).map(x => x.trim()).filter(Boolean);
+      return TAB === 'students'
+        ? { name: parts[0] || '', class_code: parts[1] || '' }
+        : { name: parts[0] || '', phone: parts[1] || '' };
+    })
+    .filter(r => r.name);
+}
+
+async function preview() {
+  const rows = parse();
+  if (!rows.length) return say('no_rows');
+  try {
+    const d = await api(`/${TAB}/import`, { rows, commit:false });
+    ROWS = rows;
+    const p = d.preview;
+    const okCount = p.filter(r => r.ok || r.why === 'new_class').length;
+    $('out').innerHTML = `
+      <div class="card">
+        <h2>مراجعة — ${AR(okCount)} من ${AR(p.length)} جاهز للحفظ</h2>
+        ${d.new_classes && d.new_classes.length
+          ? `<div class="msg ok" style="display:block">سيتم إنشاء الفصول:
+             ${d.new_classes.map(esc).join('، ')}</div>` : ''}
+        <table><thead><tr><th>#</th><th>الاسم</th>
+          <th>${TAB === 'students' ? 'الفصل' : 'الهاتف'}</th><th>الحالة</th></tr></thead><tbody>
+        ${p.map((r, i) => `<tr>
+          <td>${AR(i + 1)}</td>
+          <td>${esc(r.name)}</td>
+          <td dir="${TAB === 'students' ? 'rtl' : 'ltr'}" style="text-align:right">
+            ${esc(r.class_code || r.phone || '—')}</td>
+          <td>${r.ok ? '<span class="chip ok">جاهز</span>'
+               : r.why === 'new_class' ? '<span class="chip warn">فصل جديد</span>'
+               : `<span class="chip bad">${esc(WHY[r.why] || 'يُتجاهل')}</span>`}</td>
+        </tr>`).join('')}
+        </tbody></table>
+        <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
+          <button class="b go" id="commit" onclick="commit()">تأكيد الحفظ (${AR(okCount)})</button>
+          <button class="b ghost" onclick="$('out').innerHTML=''">إلغاء</button>
+        </div>
+        <div class="hint">الصفوف المرفوضة تُتجاهل ولا توقف الباقي.</div>
+      </div>`;
+  } catch (e) { say(e.message); }
+}
+
+async function commit() {
+  const btn = $('commit'); btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
+  try {
+    const d = await api(`/${TAB}/import`, { rows:ROWS, commit:true });
+    $('out').innerHTML = '';
+    $('data').value = '';
+    say(`تم حفظ ${AR(d.added)}${d.classes_created ? ` وإنشاء ${AR(d.classes_created)} فصلًا` : ''}`, true);
+  } catch (e) { say(e.message); btn.disabled = false; btn.textContent = 'تأكيد الحفظ'; }
+}
+
+fetch('/api/me').then(r => r.ok ? r.json() : null).then(m => {
+  if (!m || !m.staff || m.role !== 'admin') return location.href = '/admin';
+  setTab('students');
+});
+</script>
+</body>
+</html>

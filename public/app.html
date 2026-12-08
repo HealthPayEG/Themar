@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14202B">
+<title>أكاديمية ثمار — استلام الأبناء</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14202B;--slate:#3A4C5A;--mute:#7A8B98;--line:#DDE3E7;--paper:#fff;--canvas:#EEF1F3;
+ --marigold:#E8A317;--marigold-soft:#FDF3DC;--go:#17855A;--go-soft:#E3F3EC;
+ --alert:#C0442F;--alert-soft:#FBEAE6;--r:15px}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--canvas);font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;
+ color:var(--ink);max-width:440px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}
+
+.brand{display:flex;align-items:center;gap:10px;padding:20px 20px 0}
+.mark{width:38px;height:38px;border-radius:11px;background:var(--ink);position:relative;flex:0 0 auto}
+.mark::before{content:"";position:absolute;inset:11px 9px auto 9px;height:3px;border-radius:2px;
+ background:var(--marigold)}
+.mark::after{content:"";position:absolute;inset:19px 9px 11px 9px;border-radius:2px;
+ background:#fff;opacity:.85}
+.brand b{font-size:16.5px;font-weight:600;display:block;line-height:1.25}
+.brand span{font-size:12.5px;color:var(--mute);display:block}
+
+main{flex:1;padding:18px 20px 10px}
+h1{font-size:24px;font-weight:600;margin-bottom:6px;letter-spacing:-.3px}
+p.sub{font-size:14.5px;line-height:1.7;color:var(--slate);margin-bottom:18px}
+
+label{display:block;font-size:13px;font-weight:500;color:var(--slate);margin:14px 0 6px}
+input{width:100%;padding:14px;border:1px solid var(--line);border-radius:11px;
+ font-family:inherit;font-size:16px;background:var(--paper);color:var(--ink)}
+input:focus{outline:2px solid var(--ink);outline-offset:-1px}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:16px;font-family:inherit;
+ font-size:16.5px;font-weight:600;background:var(--ink);color:#fff;cursor:pointer;margin-top:18px}
+.btn.go{background:var(--go)}
+.btn.ghost{background:transparent;color:var(--slate);border:1px solid var(--line);
+ font-weight:500;margin-top:10px}
+.btn:disabled{background:#C3CCD2}
+
+.kid{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);
+ padding:15px;margin-bottom:10px;display:flex;align-items:center;gap:12px;cursor:pointer}
+.kid.sel{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.kid .box{width:24px;height:24px;border-radius:7px;border:2px solid var(--line);flex:0 0 auto;
+ display:grid;place-items:center;font-size:14px;color:#fff}
+.kid.sel .box{background:var(--ink);border-color:var(--ink)}
+.kid .info{flex:1;min-width:0}
+.kid .info b{display:block;font-size:16.5px;font-weight:600;line-height:1.3}
+.kid .info span{display:block;font-size:12.5px;color:var(--mute);margin-top:2px}
+
+.live{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);
+ padding:15px;margin-bottom:10px}
+.live.called{border-color:var(--marigold);background:var(--marigold-soft)}
+.live.handed{border-color:var(--go);background:var(--go-soft)}
+.live b{display:block;font-size:16.5px;font-weight:600}
+.live span{display:block;font-size:13.5px;color:var(--slate);margin-top:4px;line-height:1.6}
+
+.notice{background:var(--marigold-soft);border-radius:11px;padding:14px;font-size:14px;
+ line-height:1.8;color:#7A5400;display:flex;gap:10px;margin-bottom:14px}
+.notice span:first-child{flex:0 0 auto;font-size:17px}
+.err{color:var(--alert);font-size:13.5px;min-height:20px;margin-top:10px;line-height:1.6}
+.big{font-size:46px;text-align:center;margin:24px 0 10px}
+.hint{font-size:12.5px;color:var(--mute);line-height:1.8;margin-top:12px}
+.hide{display:none}
+.stack{margin-top:14px}
+details{margin-top:24px;border-top:1px solid var(--line);padding-top:14px}
+summary{font-size:13.5px;color:var(--mute);cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+footer{text-align:center;padding:20px 20px calc(24px + env(safe-area-inset-bottom));
+ font-size:13px;color:var(--mute);line-height:1.8}
+footer .s{color:var(--slate);font-weight:500}
+</style>
+</head>
+<body>
+
+<div class="brand"><div class="mark"></div><div><b>استلام</b><span>أكاديمية ثمار</span></div></div>
+
+<main>
+  <!-- login -->
+  <section id="login">
+    <h1>تسجيل الدخول</h1>
+    <p class="sub">ادخل برقم هاتفك المسجل لدى الأكاديمية.</p>
+    <label for="phone">رقم الهاتف</label>
+    <input id="phone" type="tel" dir="ltr" inputmode="numeric" maxlength="11"
+           autocomplete="username" placeholder="01012345678">
+    <label for="pin">الرقم السري</label>
+    <input id="pin" type="password" dir="ltr" inputmode="numeric" maxlength="4"
+           autocomplete="current-password" placeholder="••••">
+    <div class="err" id="lerr"></div>
+    <button class="btn" id="lbtn" onclick="login()">دخول</button>
+    <div class="stack"><button class="btn ghost" onclick="location.href='/signup'">
+      تسجيل ولي أمر جديد</button></div>
+    <p class="hint">أو اطلب رابط التسجيل من إدارة الأكاديمية.</p>
+  </section>
+
+  <!-- home -->
+  <section id="home" class="hide">
+    <h1 id="hello">أبنائي</h1>
+    <p class="sub" id="sub">اختر من تريد استلامه، ثم اضغط «أنا وصلت».</p>
+    <div id="reqFlags"></div>
+    <div id="body"></div>
+    <div id="actions"></div>
+
+    <details id="pinBox">
+      <summary>تغيير الرقم السري</summary>
+      <label for="curPin">الرقم الحالي</label>
+      <input id="curPin" type="password" dir="ltr" inputmode="numeric" maxlength="4">
+      <label for="newPin">الرقم الجديد</label>
+      <input id="newPin" type="password" dir="ltr" inputmode="numeric" maxlength="4">
+      <div class="err" id="perr"></div>
+      <button class="btn ghost" onclick="changePin()">حفظ</button>
+      <button class="btn ghost" onclick="logout()">تسجيل الخروج</button>
+    </details>
+  </section>
+</main>
+
+<footer><div class="s">صدقة جارية، نسألكم الدعاء</div><div>أكاديمية ثمار</div></footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const AR = n => String(n ?? '').replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+const time = t => t ? new Date(t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}) : '';
+
+const ERR = {
+  bad_phone:'رقم الهاتف غير صحيح. يبدأ بـ 01 ويتكون من ١١ رقمًا',
+  bad_pin:'الرقم السري يجب أن يكون أربعة أرقام',
+  bad_credentials:'رقم الهاتف أو الرقم السري غير صحيح',
+  locked:'تم إيقاف الحساب مؤقتًا بعد محاولات خاطئة. حاول بعد ربع ساعة',
+  too_many_attempts:'محاولات كثيرة. حاول بعد قليل',
+  already_active:'يوجد طلب مفتوح بالفعل',
+  not_your_child:'هذا الطالب غير مرتبط بحسابك',
+  no_students:'اختر ابنًا واحدًا على الأقل',
+  outside_window:'خارج موعد الانصراف — تواصل مع إدارة الأكاديمية',
+  cannot_cancel:'لا يمكن الإلغاء بعد بدء التسليم'
+};
+
+async function api(path, body, method) {
+  const r = await fetch('/api/parent' + path, {
+    method: method || (body ? 'POST' : 'GET'),
+    headers: body ? {'Content-Type':'application/json'} : {},
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if (r.status === 401 && path !== '/login') { showLogin(); throw new Error('unauthorized'); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'error');
+  return d;
+}
+
+let ME = null, SEL = new Set(), TIMER = null;
+
+function showLogin() {
+  clearInterval(TIMER); TIMER = null;
+  $('login').classList.remove('hide');
+  $('home').classList.add('hide');
+}
+function showHome() {
+  $('login').classList.add('hide');
+  $('home').classList.remove('hide');
+}
+
+async function login() {
+  const err = $('lerr'); err.textContent = '';
+  const phone = $('phone').value.trim(), pin = $('pin').value.trim();
+  if (!/^01[0125][0-9]{8}$/.test(phone)) return err.textContent = ERR.bad_phone;
+  if (!/^\d{4}$/.test(pin)) return err.textContent = ERR.bad_pin;
+  $('lbtn').disabled = true; $('lbtn').textContent = 'جارٍ الدخول…';
+  try { await api('/login', { phone, pin }); await load(); }
+  catch (e) { err.textContent = ERR[e.message] || 'تعذّر الدخول'; }
+  finally { $('lbtn').disabled = false; $('lbtn').textContent = 'دخول'; }
+}
+
+async function logout() { await fetch('/api/logout', { method:'POST' }); location.reload(); }
+
+async function load() {
+  ME = await api('/me');
+  showHome();
+  $('hello').textContent = 'أبنائي';
+  drawChildren();
+  clearInterval(TIMER);
+  TIMER = setInterval(poll, 5000);
+}
+
+async function poll() {
+  if (document.hidden) return;
+  try {
+    const a = await api('/requests/active');
+    const changed = JSON.stringify(a) !== JSON.stringify(ME.active);
+    ME.active = a;
+    if (changed) drawChildren();
+  } catch (e) {}
+}
+
+function drawChildren() {
+  $('reqFlags').innerHTML = '';
+  const rq = ME.request;
+
+  if (!ME.children.length && rq && rq.status === 'pending') {
+    $('sub').textContent = 'طلبك قيد المراجعة لدى إدارة الأكاديمية.';
+    $('body').innerHTML = `<div class="notice"><span>⏳</span><span>
+      سجّلت الأبناء التالية أسماؤهم، وستظهر هنا فور اعتماد الإدارة:<br>
+      ${(rq.children || []).map(k => esc(k.name)).join('<br>')}</span></div>`;
+    $('actions').innerHTML = '';
+    return;
+  }
+  if (!ME.children.length && rq && rq.status === 'rejected') {
+    $('sub').textContent = 'لم تُعتمد بياناتك.';
+    $('body').innerHTML = `<div class="notice"
+      style="background:var(--alert-soft);color:var(--alert)"><span>⚠︎</span><span>
+      <b>سبب الرفض:</b> ${esc(rq.reject_reason || '—')}<br>
+      تواصل مع إدارة الأكاديمية لتصحيح البيانات.</span></div>`;
+    $('actions').innerHTML = '';
+    return;
+  }
+  if (!ME.children.length) {
+    $('sub').textContent = '';
+    $('body').innerHTML = `<div class="notice"><span>ℹ︎</span><span>
+      لا يوجد أبناء مرتبطون بحسابك. تواصل مع إدارة الأكاديمية.</span></div>`;
+    $('actions').innerHTML = '';
+    return;
+  }
+
+  /* an open request takes over the screen */
+  if (ME.active) {
+    const kids = ME.active.children || [];
+    const allHanded = kids.every(k => k.status === 'handed');
+    if (allHanded) { ME.active = null; drawChildren(); return; }
+
+    $('sub').textContent = `طلب رقم ${AR(ME.active.number)} — ${time(ME.active.created_at)}`;
+    $('body').innerHTML = kids.map(k => `
+      <div class="live ${k.status}">
+        <b>${esc(k.name)}</b>
+        <span>${esc(k.class_code)} —
+          ${k.status === 'waiting' ? 'بانتظار النداء…'
+          : k.status === 'called' ? 'في الطريق إليك ✓'
+          : k.status === 'handed' ? 'تم التسليم ' + time(k.handed_at)
+          : 'أُلغي'}</span>
+      </div>`).join('');
+
+    if (!ME.active.location_verified)
+      $('reqFlags').innerHTML = `<div class="notice"><span>⚠︎</span><span>
+        لم يتم تأكيد موقعك. قد يطلب منك موظف البوابة الانتظار حتى التأكد.</span></div>`;
+
+    const canCancel = kids.every(k => k.status !== 'handed');
+    $('actions').innerHTML = canCancel
+      ? `<button class="btn ghost" onclick="cancel(${ME.active.id})">إلغاء الطلب</button>` : '';
+    return;
+  }
+
+  $('sub').textContent = 'اختر من تريد استلامه، ثم اضغط «أنا وصلت».';
+  $('body').innerHTML = ME.children.map(c => `
+    <div class="kid ${SEL.has(c.id) ? 'sel' : ''}" onclick="pick(${c.id})">
+      <div class="box">${SEL.has(c.id) ? '✓' : ''}</div>
+      <div class="info"><b>${esc(c.full_name)}</b>
+        <span>${esc(c.class_code)}${c.point_name ? ' · ' + esc(c.point_name) : ''}</span></div>
+    </div>`).join('');
+
+  $('actions').innerHTML = `
+    <button class="btn go" id="arrive" ${SEL.size ? '' : 'disabled'} onclick="arrive()">
+      أنا وصلت${SEL.size > 1 ? ` (${AR(SEL.size)})` : ''}</button>
+    <div class="err" id="aerr"></div>`;
+}
+
+function pick(id) {
+  SEL.has(id) ? SEL.delete(id) : SEL.add(id);
+  drawChildren();
+}
+
+async function arrive() {
+  const btn = $('arrive'); btn.disabled = true; btn.textContent = 'جارٍ الإرسال…';
+  const send = async (lat, lng) => {
+    try {
+      ME.active = await api('/requests', { student_ids:[...SEL], lat, lng });
+      SEL.clear();
+      drawChildren();
+    } catch (e) {
+      const err = $('aerr'); if (err) err.textContent = ERR[e.message] || 'تعذّر إرسال الطلب';
+      btn.disabled = false; btn.textContent = 'أنا وصلت';
+    }
+  };
+  if (!navigator.geolocation) return send(null, null);
+  navigator.geolocation.getCurrentPosition(
+    p => send(p.coords.latitude, p.coords.longitude),
+    () => send(null, null),
+    { enableHighAccuracy:true, timeout:7000, maximumAge:30000 });
+}
+
+async function cancel(id) {
+  if (!confirm('إلغاء طلب الاستلام؟')) return;
+  try { await api('/requests/' + id + '/cancel', {}); ME.active = null; drawChildren(); }
+  catch (e) { alert(ERR[e.message] || 'تعذّر الإلغاء'); }
+}
+
+async function changePin() {
+  const err = $('perr'); err.textContent = '';
+  const current = $('curPin').value.trim(), next = $('newPin').value.trim();
+  if (!/^\d{4}$/.test(next)) return err.textContent = ERR.bad_pin;
+  try {
+    await api('/pin', { current, next });
+    err.style.color = 'var(--go)'; err.textContent = 'تم تغيير الرقم السري';
+    $('curPin').value = ''; $('newPin').value = '';
+  } catch (e) { err.style.color = 'var(--alert)'; err.textContent = ERR[e.message] || 'تعذّر التغيير'; }
+}
+
+/* digits only: phone 11, pins 4 */
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (!t.id) return;
+  if (t.id === 'phone') {
+    const c = t.value.replace(/\D/g, '').slice(0, 11);
+    if (c !== t.value) t.value = c;
+    t.style.borderColor = (c === '' || /^01[0125][0-9]{8}$/.test(c)) ? '' : 'var(--marigold)';
+  }
+  if (t.id === 'pin' || t.id === 'curPin' || t.id === 'newPin') {
+    const c = t.value.replace(/\D/g, '').slice(0, 4);
+    if (c !== t.value) t.value = c;
+  }
+});
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ME) poll(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !$('login').classList.contains('hide')) login();
+});
+
+api('/me').then(m => { ME = m; showHome(); drawChildren();
+  TIMER = setInterval(poll, 5000); }).catch(() => showLogin());
+</script>
+</body>
+</html>

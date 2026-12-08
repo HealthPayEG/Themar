@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14202B">
+<title>أكاديمية ثمار — تطبيق المشرفين</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14202B;--slate:#3A4C5A;--mute:#7A8B98;--line:#DDE3E7;--paper:#fff;--canvas:#EEF1F3;
+ --marigold:#E8A317;--marigold-soft:#FDF3DC;--go:#17855A;--go-soft:#E3F3EC;
+ --alert:#C0442F;--alert-soft:#FBEAE6;--r:14px}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--canvas);font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;
+ color:var(--ink);max-width:560px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}
+
+.bar{background:var(--ink);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;
+ position:sticky;top:0;z-index:10}
+.bar .who{flex:1;min-width:0}
+.bar .who b{display:block;font-size:15.5px;font-weight:600;line-height:1.3}
+.bar .who span{display:block;font-size:12px;color:#8FA6B5;margin-top:1px}
+.bar button{background:#22364A;border:0;color:#B9CCD9;font-family:inherit;font-size:12.5px;
+ padding:8px 11px;border-radius:9px;cursor:pointer}
+
+.seg{display:flex;gap:4px;background:var(--paper);padding:5px;margin:12px;border-radius:12px;
+ border:1px solid var(--line)}
+.seg button{flex:1;border:0;background:none;font-family:inherit;font-size:14.5px;font-weight:600;
+ padding:11px;border-radius:9px;color:var(--mute);cursor:pointer}
+.seg button.on{background:var(--ink);color:#fff}
+
+main{flex:1;padding:0 12px 30px}
+.pick{display:flex;gap:7px;overflow-x:auto;padding:0 0 12px;-webkit-overflow-scrolling:touch}
+.pick button{flex:0 0 auto;border:1px solid var(--line);background:var(--paper);font-family:inherit;
+ font-size:14px;padding:9px 15px;border-radius:20px;color:var(--slate);cursor:pointer;white-space:nowrap}
+.pick button.on{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+
+.item{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);
+ padding:14px;margin-bottom:9px;position:relative;overflow:hidden}
+.item.called{border-color:var(--marigold);background:var(--marigold-soft)}
+.item.done{opacity:.55}
+.item .nm{font-size:16.5px;font-weight:600;line-height:1.35}
+.item .meta{font-size:12.5px;color:var(--mute);margin-top:3px;line-height:1.7}
+.item .acts{display:flex;gap:7px;margin-top:11px;flex-wrap:wrap}
+.item .acts button{flex:1;min-width:110px;border:0;border-radius:10px;padding:12px;
+ font-family:inherit;font-size:15px;font-weight:600;background:var(--ink);color:#fff;cursor:pointer}
+.item .acts button.go{background:var(--go)}
+.item .acts button.ghost{background:transparent;color:var(--slate);border:1px solid var(--line);
+ font-weight:500;flex:0 0 auto;min-width:0;padding:12px 15px}
+
+.att{display:flex;gap:6px;margin-top:11px}
+.att button{flex:1;border:1px solid var(--line);background:var(--paper);border-radius:10px;
+ padding:11px 4px;font-family:inherit;font-size:13.5px;font-weight:600;color:var(--slate);cursor:pointer}
+.att button.on-p{background:var(--go);border-color:var(--go);color:#fff}
+.att button.on-l{background:var(--marigold);border-color:var(--marigold);color:#2A1D00}
+.att button.on-a{background:var(--alert);border-color:var(--alert);color:#fff}
+
+.chip{font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:6px;display:inline-block}
+.chip.ok{background:var(--go-soft);color:var(--go)}
+.chip.bad{background:var(--alert-soft);color:var(--alert)}
+.chip.warn{background:var(--marigold-soft);color:#8A6000}
+.chip.off{background:var(--canvas);color:var(--mute)}
+
+input{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;
+ font-family:inherit;font-size:16px;background:var(--paper);color:var(--ink)}
+input:focus{outline:2px solid var(--ink);outline-offset:-1px}
+.msg{padding:12px 15px;border-radius:10px;font-size:14px;margin-bottom:12px;display:none}
+.msg.err{background:var(--alert-soft);color:var(--alert);display:block}
+.msg.ok{background:var(--go-soft);color:var(--go);display:block}
+.empty{text-align:center;padding:40px 20px;color:var(--mute)}
+.empty b{display:block;color:var(--slate);font-size:15.5px;margin-bottom:6px}
+.empty div.i{font-size:34px;margin-bottom:12px}
+.count{font-size:13px;color:var(--mute);margin:0 2px 10px}
+
+#login{min-height:100dvh;display:grid;place-items:center;padding:22px}
+#login .box{background:var(--paper);border:1px solid var(--line);border-radius:16px;
+ padding:26px 22px;width:100%;max-width:360px}
+#login h1{font-size:20px;margin-bottom:5px}
+#login p{color:var(--mute);font-size:13px;margin-bottom:18px}
+label{display:block;font-size:12.5px;font-weight:500;color:var(--slate);margin-bottom:5px}
+.btn{width:100%;border:0;border-radius:11px;padding:15px;font-family:inherit;font-size:16px;
+ font-weight:600;background:var(--ink);color:#fff;cursor:pointer;margin-top:16px}
+.hide{display:none}
+footer{text-align:center;padding:18px 16px calc(22px + env(safe-area-inset-bottom));
+ font-size:12.5px;color:var(--mute);line-height:1.8}
+footer .s{color:var(--slate);font-weight:500}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <div class="box">
+    <h1>تطبيق المشرفين</h1>
+    <p>أكاديمية ثمار</p>
+    <label for="u">اسم المستخدم</label>
+    <input id="u" dir="ltr" autocomplete="username" autocapitalize="off">
+    <div style="height:12px"></div>
+    <label for="p">كلمة المرور</label>
+    <input id="p" type="password" autocomplete="current-password">
+    <div class="msg" id="lmsg"></div>
+    <button class="btn" onclick="doLogin()">دخول</button>
+  </div>
+</div>
+
+<div id="app" class="hide" style="display:none;flex-direction:column;flex:1">
+  <div class="bar">
+    <div class="who"><b id="meName">—</b><span id="meRole">—</span></div>
+    <button onclick="refresh()">تحديث</button>
+    <button onclick="logout()">خروج</button>
+  </div>
+
+  <div class="seg">
+    <button id="m-att" onclick="mode('att')">الحضور</button>
+    <button id="m-out" onclick="mode('out')">الانصراف</button>
+    <button id="m-find" onclick="mode('find')">بحث</button>
+  </div>
+
+  <main>
+    <div class="msg" id="msg"></div>
+    <div id="pick" class="pick"></div>
+    <div id="view"></div>
+  </main>
+
+  <footer><div class="s">صدقة جارية، نسألكم الدعاء</div><div>أكاديمية ثمار</div></footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const AR = n => String(n ?? '').replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+const time = t => t ? new Date(t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}) : '';
+
+const ERRORS = {
+  bad_credentials:'بيانات الدخول غير صحيحة',
+  too_many_attempts:'محاولات كثيرة. انتظر قليلًا',
+  not_your_point:'هذه النقطة خارج نطاق إشرافك',
+  already_called:'تم النداء بالفعل',
+  already_handed:'تم التسليم بالفعل',
+  already_active:'يوجد طلب مفتوح لهذا الطالب',
+  not_authorized_for_student:'هذا الشخص غير مصرّح له باستلام الطالب',
+  reason_required:'اكتب السبب',
+  point_required:'اختر النقطة'
+};
+const say = (t, ok) => { const m = $('msg'); m.textContent = ERRORS[t] || t;
+  m.className = 'msg ' + (ok ? 'ok' : 'err');
+  clearTimeout(say._t); say._t = setTimeout(() => m.className = 'msg', 4000); };
+
+async function api(path, opts = {}) {
+  const r = await fetch('/api' + path, {
+    method: opts.method || 'GET',
+    headers: opts.body ? {'Content-Type':'application/json'} : {},
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  });
+  if (r.status === 401) { show('login'); throw new Error('unauthorized'); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'error');
+  return d;
+}
+
+let ME = null, MODE = 'out', POINTS = [], SEL = null, CLASSES = [], SELCLASS = null, TIMER = null;
+
+function show(which) {
+  $('login').style.display = which === 'login' ? 'grid' : 'none';
+  $('app').style.display = which === 'app' ? 'flex' : 'none';
+  $('app').classList.toggle('hide', which !== 'app');
+}
+
+async function doLogin() {
+  $('lmsg').className = 'msg';
+  try {
+    await api('/staff/login', { method:'POST',
+      body:{ username:$('u').value.trim(), password:$('p').value } });
+    boot();
+  } catch (e) {
+    $('lmsg').textContent = ERRORS[e.message] || 'تعذّر الدخول';
+    $('lmsg').className = 'msg err';
+  }
+}
+async function logout() { await fetch('/api/logout', { method:'POST' }); location.reload(); }
+
+/* the time of day decides which screen opens first */
+function defaultMode() {
+  const h = new Date().getHours();
+  return h < 11 ? 'att' : 'out';
+}
+
+function mode(m) {
+  MODE = m;
+  ['att','out','find'].forEach(x => $('m-' + x).classList.toggle('on', x === m));
+  clearInterval(TIMER); TIMER = null;
+  render();
+}
+
+async function boot() {
+  const info = await api('/staff/points');
+  ME = info;
+  POINTS = info.points || [];
+  $('meName').textContent = info.name || '—';
+  $('meRole').textContent = info.role === 'gate' ? 'مشرف البوابة'
+    : info.role === 'admin' ? 'إدارة' : 'مشرف نقطة انتظار';
+  CLASSES = await api('/staff/classes').catch(() => []);
+  SEL = POINTS[0] ? POINTS[0].id : null;
+  SELCLASS = CLASSES[0] ? CLASSES[0].id : null;
+  show('app');
+  mode(defaultMode());
+}
+
+function refresh() { render(); }
+
+function render() {
+  if (MODE === 'find') return renderFind();
+  if (MODE === 'att') return renderAtt();
+  return renderOut();
+}
+
+/* ---------- attendance ---------- */
+async function renderAtt() {
+  $('pick').innerHTML = CLASSES.map(c =>
+    `<button class="${c.id === SELCLASS ? 'on' : ''}" onclick="SELCLASS=${c.id};renderAtt()">
+      ${esc(c.code)}</button>`).join('')
+    || '<span class="count">لا توجد فصول بعد.</span>';
+
+  if (!SELCLASS) return $('view').innerHTML =
+    '<div class="empty"><b>لا توجد فصول</b><p>تُضاف الفصول من لوحة الإدارة.</p></div>';
+
+  const rows = await api('/staff/attendance?class_id=' + SELCLASS).catch(() => []);
+  const unmarked = rows.filter(r => !r.status).length;
+
+  $('view').innerHTML = `
+    <div class="count">${AR(rows.length)} طالب · ${AR(unmarked)} لم يُسجّل بعد
+      ${unmarked ? `<button onclick="allPresent()" style="border:0;background:none;
+        color:var(--go);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer">
+        تسجيل الكل حاضر</button>` : ''}</div>
+    ${rows.map(r => `<div class="item">
+      <div class="nm">${esc(r.full_name)}</div>
+      <div class="meta">${esc(r.class_code)}${r.marked_at ? ' · سُجّل ' + time(r.marked_at) : ''}</div>
+      <div class="att">
+        <button class="${r.status === 'present' ? 'on-p' : ''}" onclick="setAtt(${r.id},'present')">حاضر</button>
+        <button class="${r.status === 'late' ? 'on-l' : ''}" onclick="setAtt(${r.id},'late')">متأخر</button>
+        <button class="${r.status === 'absent' ? 'on-a' : ''}" onclick="setAtt(${r.id},'absent')">غائب</button>
+        <button class="${r.status === 'excused' ? 'on-a' : ''}" onclick="setAtt(${r.id},'excused')">بعذر</button>
+      </div></div>`).join('')
+    || '<div class="empty"><b>لا يوجد طلاب في هذا الفصل</b></div>'}`;
+}
+
+async function setAtt(id, status) {
+  try { await api('/staff/attendance', { method:'POST', body:{ student_id:id, status } }); renderAtt(); }
+  catch (e) { say(e.message); }
+}
+async function allPresent() {
+  const rows = await api('/staff/attendance?class_id=' + SELCLASS).catch(() => []);
+  const ids = rows.filter(r => !r.status).map(r => r.id);
+  if (!ids.length) return;
+  try { await api('/staff/attendance/bulk', { method:'POST',
+    body:{ student_ids:ids, status:'present' } }); renderAtt(); }
+  catch (e) { say(e.message); }
+}
+
+/* ---------- dismissal ---------- */
+async function renderOut() {
+  $('pick').innerHTML = POINTS.map(p =>
+    `<button class="${p.id === SEL ? 'on' : ''}" onclick="SEL=${p.id};renderOut()">
+      ${esc(p.name)}</button>`).join('')
+    || '<span class="count">لم تُسند لك نقاط انتظار.</span>';
+
+  if (!SEL) return $('view').innerHTML =
+    `<div class="empty"><b>لا توجد نقطة انتظار</b>
+     <p>اطلب من الإدارة إسناد نقطة لحسابك.</p></div>`;
+
+  let d;
+  try { d = await api('/staff/queue?point_id=' + SEL); }
+  catch (e) { return $('view').innerHTML = `<div class="empty"><b>${ERRORS[e.message] || 'تعذّر التحميل'}</b></div>`; }
+
+  if (d.mode === 'bus') {
+    const left = d.students.filter(s => s.departed).length;
+    $('view').innerHTML = `
+      <div class="count">${AR(left)} ركبوا من ${AR(d.students.length)}</div>
+      ${d.students.map(s => `<div class="item ${s.departed ? 'done' : ''}">
+        <div class="nm">${esc(s.full_name)}</div>
+        <div class="meta">${esc(s.class_code)}
+          ${s.departed ? ' · ركب ' + time(s.recorded_at) : ''}</div>
+        <div class="acts">${s.departed
+          ? `<button class="ghost" onclick="undoDep(${s.id})">تراجع</button>`
+          : `<button class="go" onclick="bus(${s.id})">ركب الباص</button>`}</div>
+      </div>`).join('') || '<div class="empty"><b>لا يوجد طلاب في هذه النقطة</b></div>'}`;
+    return;
+  }
+
+  const q = d.queue || [];
+  const isGate = ME.role === 'gate' || ME.role === 'admin';
+  $('view').innerHTML = q.length ? `
+    <div class="count">${AR(q.length)} في الانتظار</div>
+    ${q.map(r => `<div class="item ${r.status === 'called' ? 'called' : ''}">
+      <div class="nm">${esc(r.full_name)}</div>
+      <div class="meta">${esc(r.class_code)} · طلب رقم ${AR(r.number)} ·
+        ${esc(r.guardian)}${r.relationship ? ' (' + esc(r.relationship) + ')' : ''}
+        · منذ ${AR(Math.floor(r.waited_s / 60))} د
+        ${r.location_verified ? '' : ' <span class="chip bad">الموقع غير مؤكد</span>'}
+        ${r.status === 'called' ? ' <span class="chip warn">تم النداء ' + time(r.called_at) + '</span>' : ''}
+      </div>
+      <div class="acts">
+        ${r.status === 'waiting'
+          ? `<button onclick="call(${r.request_id},${r.student_id})">تم النداء</button>` : ''}
+        ${isGate
+          ? `<button class="go" onclick="hand(${r.request_id},${r.student_id})">تم التسليم</button>` : ''}
+        <a class="ghost" href="tel:${esc(r.guardian_phone)}"
+           style="display:inline-flex;align-items:center;justify-content:center;
+                  border:1px solid var(--line);border-radius:10px;padding:12px 15px;
+                  color:var(--slate);text-decoration:none;font-size:15px">اتصال</a>
+      </div></div>`).join('')}`
+    : `<div class="empty"><div class="i">✓</div><b>لا أحد في الانتظار</b>
+       <p>ستظهر الأسماء فور ضغط ولي الأمر «أنا وصلت».</p></div>`;
+
+  TIMER = setInterval(() => { if (MODE === 'out') renderOut(); }, 5000);
+}
+
+async function call(req, st) {
+  try { await api('/staff/call', { method:'POST', body:{ request_id:req, student_id:st } }); renderOut(); }
+  catch (e) { say(e.message); }
+}
+async function hand(req, st) {
+  try { await api('/staff/hand', { method:'POST', body:{ request_id:req, student_id:st } }); renderOut(); }
+  catch (e) { say(e.message); }
+}
+async function bus(id) {
+  try { await api('/staff/bus', { method:'POST', body:{ student_id:id } }); renderOut(); }
+  catch (e) { say(e.message); }
+}
+async function undoDep(id) {
+  if (!confirm('تراجع عن تسجيل الانصراف؟')) return;
+  try { await api('/staff/undo-departure', { method:'POST', body:{ student_id:id } }); renderOut(); }
+  catch (e) { say(e.message); }
+}
+
+/* ---------- lookup ---------- */
+function renderFind() {
+  $('pick').innerHTML = '';
+  $('view').innerHTML = `
+    <input id="fq" placeholder="اسم الطالب" oninput="doFind()" autocomplete="off">
+    <div style="height:12px"></div>
+    <div id="fres"><div class="empty"><b>ابحث عن طالب</b>
+      <p>ستظهر أسماء من يحق لهم استلامه.</p></div></div>`;
+  $('fq').focus();
+}
+
+let findTimer = null;
+function doFind() {
+  clearTimeout(findTimer);
+  findTimer = setTimeout(async () => {
+    const term = $('fq').value.trim();
+    if (term.length < 2) return;
+    const rows = await api('/staff/lookup?q=' + encodeURIComponent(term)).catch(() => []);
+    $('fres').innerHTML = rows.map(s => `
+      <div class="item">
+        <div class="nm">${esc(s.full_name)}</div>
+        <div class="meta">${esc(s.class_code)} · ${esc(s.point_name || 'بلا نقطة')}
+          ${s.departed ? ' · <span class="chip ok">انصرف</span>' : ''}
+          ${s.attendance === 'absent' ? ' · <span class="chip bad">غائب اليوم</span>' : ''}</div>
+        <div class="meta" style="margin-top:8px"><b style="color:var(--slate)">من يحق له الاستلام:</b><br>
+          ${s.guardians.length
+            ? s.guardians.map(g => `${esc(g.name)} — ${esc(g.relationship)}
+                <a href="tel:${esc(g.phone)}" dir="ltr" style="color:var(--ink)">${esc(g.phone)}</a>
+                <button class="chip off" style="border:0;cursor:pointer;font-family:inherit"
+                  onclick="manual(${s.id},${g.guardian_id},'${esc(g.name)}')">طلب استلام</button>`).join('<br>')
+            : '<span class="chip bad">لا يوجد — لا يُسلَّم الطالب لأحد</span>'}
+        </div>
+      </div>`).join('') || '<div class="empty"><b>لا نتائج</b></div>';
+  }, 250);
+}
+
+async function manual(studentId, guardianId, name) {
+  const reason = prompt(`طلب استلام يدوي باسم ${name} — اكتب السبب:`, '');
+  if (reason === null) return;
+  if (reason.trim().length < 3) return say('reason_required');
+  try {
+    await api('/staff/manual', { method:'POST',
+      body:{ student_id:studentId, guardian_id:guardianId, reason } });
+    say('تم تسجيل الطلب', true);
+  } catch (e) { say(e.message); }
+}
+
+/* ---------- boot ---------- */
+fetch('/api/me').then(r => r.ok ? r.json() : null).then(m => {
+  if (m && m.staff) boot(); else show('login');
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && $('login').style.display !== 'none') doLogin();
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && ME) render();
+});
+</script>
+</body>
+</html>

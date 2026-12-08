@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14202B">
+<title>أكاديمية ثمار — تسجيل ولي أمر</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14202B;--slate:#3A4C5A;--mute:#7A8B98;--line:#DDE3E7;--paper:#fff;--canvas:#EEF1F3;
+ --marigold:#E8A317;--marigold-soft:#FDF3DC;--go:#17855A;--go-soft:#E3F3EC;--alert:#C0442F;--alert-soft:#FBEAE6;--r:14px}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--canvas);font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;color:var(--ink);
+ max-width:440px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}
+main{flex:1;padding:22px 20px 10px}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:22px}
+.mark{width:38px;height:38px;border-radius:11px;background:var(--ink);position:relative;flex:0 0 auto}
+.mark::before{content:"";position:absolute;inset:11px 9px auto 9px;height:3px;border-radius:2px;background:var(--marigold)}
+.mark::after{content:"";position:absolute;inset:19px 9px 11px 9px;border-radius:2px;background:#fff;opacity:.85}
+.brand b{font-size:17px;font-weight:600;display:block;line-height:1.25}
+.brand span{font-size:12.5px;color:var(--mute);display:block}
+h1{font-size:25px;font-weight:600;margin-bottom:8px;letter-spacing:-.3px}
+p.lede{font-size:15px;line-height:1.7;color:var(--slate);margin-bottom:20px}
+label{display:block;font-size:13.5px;font-weight:500;color:var(--slate);margin:14px 0 6px}
+input,select{width:100%;padding:14px;border:1px solid var(--line);border-radius:11px;background:var(--paper);
+ font-family:inherit;font-size:16px;color:var(--ink)}
+input:focus,select:focus{outline:2px solid var(--ink);outline-offset:-1px}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:16px;font-family:inherit;
+ font-size:16.5px;font-weight:600;background:var(--ink);color:#fff;cursor:pointer;margin-top:18px}
+.btn.ghost{background:transparent;color:var(--slate);border:1px solid var(--line);margin-top:10px}
+.btn:disabled{background:#C3CCD2}
+.kid{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:10px}
+.kid .top{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.kid .top b{flex:1;font-size:14px;font-weight:600;color:var(--slate)}
+.kid .top button{border:0;background:none;color:var(--alert);font-family:inherit;font-size:13px;cursor:pointer;padding:4px}
+.note{background:var(--marigold-soft);border-radius:10px;padding:13px 15px;font-size:13.5px;
+ line-height:1.8;color:#7A5400;margin-bottom:16px}
+.err{color:var(--alert);font-size:13.5px;min-height:20px;margin-top:10px;line-height:1.6}
+.big{font-size:44px;text-align:center;margin:26px 0 12px}
+.hide{display:none}
+footer{text-align:center;padding:22px 20px calc(24px + env(safe-area-inset-bottom));
+ font-size:13px;color:var(--mute);line-height:1.8}
+footer .s{color:var(--slate);font-weight:500}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><div class="mark"></div><div><b>استلام</b><span>أكاديمية ثمار</span></div></div>
+
+  <section id="form">
+    <h1>تسجيل ولي أمر</h1>
+    <p class="lede">سجّل بياناتك وبيانات أبنائك، وستراجعها إدارة الأكاديمية قبل تفعيل حسابك.</p>
+
+    <div class="note">
+      إنشاء الحساب لا يعني الموافقة. لن تتمكن من طلب استلام أي طالب حتى تؤكد الإدارة صلتك به.
+    </div>
+
+    <label for="name">اسمك بالكامل كما في البطاقة</label>
+    <input id="name" placeholder="أحمد محمد علي">
+
+    <label for="phone">رقم هاتفك</label>
+    <input id="phone" type="tel" dir="ltr" inputmode="numeric" maxlength="11" placeholder="01012345678">
+
+    <label for="pin">اختر رقمًا سريًا (٤ أرقام)</label>
+    <input id="pin" type="password" dir="ltr" inputmode="numeric" maxlength="4" placeholder="••••">
+
+    <label style="margin-top:22px">أبناؤك في الأكاديمية</label>
+    <div id="kids"></div>
+    <button class="btn ghost" onclick="addKid()" style="margin-top:0">+ إضافة طفل آخر</button>
+
+    <div class="err" id="err"></div>
+    <button class="btn" id="go" onclick="submit()">إرسال الطلب</button>
+    <button class="btn ghost" onclick="location.href='/app'">لديك حساب؟ تسجيل الدخول</button>
+  </section>
+
+  <section id="done" class="hide">
+    <div class="big">⏳</div>
+    <h1>تم إرسال طلبك</h1>
+    <p class="lede">ستراجع الإدارة بياناتك وتؤكد صلتك بأبنائك. يمكنك تسجيل الدخول الآن لمتابعة حالة الطلب،
+      وستظهر أسماء أبنائك بمجرد الموافقة.</p>
+    <button class="btn" onclick="location.href='/app'">متابعة حالة الطلب</button>
+  </section>
+</main>
+
+<footer><div class="s">صدقة جارية، نسألكم الدعاء</div><div>أكاديمية ثمار</div></footer>
+
+<script>
+const $ = id => document.getElementById(id);
+let CLASSES = [], rows = 0;
+
+const ERR = {
+  bad_phone:'رقم الهاتف غير صحيح. يبدأ بـ 01 ويتكون من ١١ رقمًا',
+  bad_pin:'الرقم السري يجب أن يكون أربعة أرقام',
+  name_too_short:'اكتب اسمك بالكامل',
+  children_required:'أضف طفلًا واحدًا على الأقل مع فصله',
+  bad_class:'اختر الفصل لكل طفل',
+  phone_exists:'هذا الرقم مسجل بالفعل. سجّل الدخول، أو تواصل مع الإدارة إن لم يكن حسابك',
+  signup_closed:'التسجيل الذاتي مغلق حاليًا. تواصل مع إدارة الأكاديمية.',
+  too_many_attempts:'محاولات كثيرة. حاول بعد قليل'
+};
+
+async function api(path, body) {
+  const r = await fetch('/api/parent' + path, {
+    method: body ? 'POST' : 'GET',
+    headers: body ? { 'Content-Type':'application/json' } : {},
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'error');
+  return d;
+}
+
+function addKid() {
+  const i = rows++;
+  const div = document.createElement('div');
+  div.className = 'kid'; div.id = 'kid' + i;
+  div.innerHTML = `<div class="top"><b>الطفل ${arabic(rows)}</b>
+      ${i > 0 ? `<button onclick="document.getElementById('kid${i}').remove()">حذف</button>` : ''}</div>
+    <input id="kn${i}" placeholder="اسم الطفل بالكامل">
+    <div style="height:8px"></div>
+    <select id="kc${i}">${CLASSES.map(c => `<option value="${c.id}">${esc(c.code)} — ${esc(c.grade)}</option>`).join('')}</select>`;
+  $('kids').appendChild(div);
+}
+
+function collect() {
+  return [...$('kids').querySelectorAll('.kid')].map(d => {
+    const n = d.querySelector('input'), c = d.querySelector('select');
+    return { name: n.value.trim(), class_id: Number(c.value) };
+  }).filter(k => k.name);
+}
+
+async function submit() {
+  const err = $('err'); err.textContent = '';
+  const name = $('name').value.trim();
+  const phone = $('phone').value.trim();
+  const pin = $('pin').value.trim();
+  const children = collect();
+
+  if (name.length < 5) return err.textContent = ERR.name_too_short;
+  if (!/^01[0125][0-9]{8}$/.test(phone)) return err.textContent = ERR.bad_phone;
+  if (!/^\d{4}$/.test(pin)) return err.textContent = ERR.bad_pin;
+  if (!children.length) return err.textContent = ERR.children_required;
+
+  $('go').disabled = true; $('go').textContent = 'جارٍ الإرسال…';
+  try {
+    await api('/signup', { full_name:name, phone, pin, children });
+    $('form').classList.add('hide'); $('done').classList.remove('hide');
+    window.scrollTo(0, 0);
+  } catch (e) {
+    err.textContent = ERR[e.message] || 'تعذّر إرسال الطلب. حاول مرة أخرى';
+    $('go').disabled = false; $('go').textContent = 'إرسال الطلب';
+  }
+}
+
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'phone') {
+    const c = t.value.replace(/\D/g, '').slice(0, 11);
+    if (c !== t.value) t.value = c;
+    t.style.borderColor = (c === '' || /^01[0125][0-9]{8}$/.test(c)) ? '' : 'var(--marigold)';
+  }
+  if (t.id === 'pin') {
+    const c = t.value.replace(/\D/g, '').slice(0, 4);
+    if (c !== t.value) t.value = c;
+  }
+});
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const arabic = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+
+api('/classes').then(list => {
+  CLASSES = list;
+  if (!CLASSES.length) {
+    $('form').innerHTML = `<h1>التسجيل غير متاح حاليًا</h1>
+      <p class="lede">لم تُضف الفصول بعد. تواصل مع إدارة الأكاديمية.</p>`;
+    return;
+  }
+  addKid();
+}).catch(() => {
+  $('err').textContent = 'تعذّر تحميل قائمة الفصول. حدّث الصفحة.';
+});
+</script>
+</body>
+</html>

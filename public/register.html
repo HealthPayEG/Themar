@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14202B">
+<title>أكاديمية ثمار — تفعيل الحساب</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14202B;--slate:#3A4C5A;--mute:#7A8B98;--line:#DDE3E7;--paper:#fff;--canvas:#EEF1F3;
+ --marigold:#E8A317;--marigold-soft:#FDF3DC;--go:#17855A;--alert:#C0442F;--r:15px}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--canvas);font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;color:var(--ink);
+ max-width:440px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:10px;padding:22px 20px 0}
+.mark{width:38px;height:38px;border-radius:11px;background:var(--ink);position:relative;flex:0 0 auto}
+.mark::before{content:"";position:absolute;inset:11px 9px auto 9px;height:3px;border-radius:2px;
+ background:var(--marigold)}
+.mark::after{content:"";position:absolute;inset:19px 9px 11px 9px;border-radius:2px;background:#fff;opacity:.85}
+.brand b{font-size:16.5px;font-weight:600;display:block;line-height:1.25}
+.brand span{font-size:12.5px;color:var(--mute);display:block}
+main{flex:1;padding:20px}
+h1{font-size:24px;font-weight:600;margin-bottom:8px}
+p.sub{font-size:15px;line-height:1.75;color:var(--slate);margin-bottom:18px}
+label{display:block;font-size:13px;font-weight:500;color:var(--slate);margin:14px 0 6px}
+input{width:100%;padding:14px;border:1px solid var(--line);border-radius:11px;
+ font-family:inherit;font-size:16px;background:var(--paper);color:var(--ink)}
+input:focus{outline:2px solid var(--ink);outline-offset:-1px}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:16px;font-family:inherit;
+ font-size:16.5px;font-weight:600;background:var(--ink);color:#fff;cursor:pointer;margin-top:18px}
+.btn:disabled{background:#C3CCD2}
+.kid{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);
+ padding:14px;margin-bottom:9px}
+.kid b{display:block;font-size:16px;font-weight:600}
+.kid span{display:block;font-size:12.5px;color:var(--mute);margin-top:2px}
+.err{color:var(--alert);font-size:13.5px;min-height:20px;margin-top:10px;line-height:1.7}
+.big{font-size:46px;text-align:center;margin:24px 0 10px}
+.hide{display:none}
+footer{text-align:center;padding:22px 20px calc(24px + env(safe-area-inset-bottom));
+ font-size:13px;color:var(--mute);line-height:1.8}
+footer .s{color:var(--slate);font-weight:500}
+</style>
+</head>
+<body>
+
+<div class="brand"><div class="mark"></div><div><b>استلام</b><span>أكاديمية ثمار</span></div></div>
+
+<main>
+  <section id="load"><p class="sub">جارٍ التحقق من الرابط…</p></section>
+
+  <section id="form" class="hide">
+    <h1>تفعيل حسابك</h1>
+    <p class="sub" id="who">—</p>
+    <div id="kids"></div>
+    <label for="pin">اختر رقمًا سريًا (٤ أرقام)</label>
+    <input id="pin" type="password" dir="ltr" inputmode="numeric" maxlength="4" placeholder="••••">
+    <label for="pin2">أعد كتابته</label>
+    <input id="pin2" type="password" dir="ltr" inputmode="numeric" maxlength="4" placeholder="••••">
+    <div class="err" id="err"></div>
+    <button class="btn" id="go" onclick="finish()">تفعيل الحساب</button>
+  </section>
+
+  <section id="done" class="hide">
+    <div class="big">✓</div>
+    <h1>تم التفعيل</h1>
+    <p class="sub">يمكنك الآن طلب استلام أبنائك من التطبيق. احتفظ برقمك السري.</p>
+    <button class="btn" onclick="location.href='/app'">فتح التطبيق</button>
+  </section>
+
+  <section id="bad" class="hide">
+    <div class="big">⚠︎</div>
+    <h1 id="badTitle">الرابط غير صالح</h1>
+    <p class="sub" id="badText">تواصل مع إدارة الأكاديمية للحصول على رابط جديد.</p>
+  </section>
+</main>
+
+<footer><div class="s">صدقة جارية، نسألكم الدعاء</div><div>أكاديمية ثمار</div></footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TOKEN = decodeURIComponent(location.pathname.split('/r/')[1] || '');
+
+const BAD = {
+  token_invalid: ['الرابط غير صالح', 'تأكد من نسخ الرابط كاملًا، أو اطلب رابطًا جديدًا من الإدارة.'],
+  token_used:    ['الرابط مستخدم من قبل', 'تم تفعيل الحساب بالفعل. سجّل الدخول من التطبيق.'],
+  token_expired: ['انتهت صلاحية الرابط', 'اطلب رابطًا جديدًا من إدارة الأكاديمية.'],
+  guardian_inactive: ['الحساب موقوف', 'تواصل مع إدارة الأكاديمية.']
+};
+
+function fail(code) {
+  const [t, p] = BAD[code] || BAD.token_invalid;
+  $('badTitle').textContent = t;
+  $('badText').textContent = p;
+  $('load').classList.add('hide');
+  $('form').classList.add('hide');
+  $('bad').classList.remove('hide');
+}
+
+async function api(path, body) {
+  const r = await fetch('/api/parent' + path, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'error');
+  return d;
+}
+
+async function check() {
+  if (!TOKEN) return fail('token_invalid');
+  try {
+    const d = await api('/register/check', { token:TOKEN });
+    $('who').innerHTML = `مرحبًا <b>${esc(d.name)}</b> — اختر رقمًا سريًا لحسابك.`;
+    $('kids').innerHTML = d.children.length
+      ? d.children.map(k => `<div class="kid"><b>${esc(k.name)}</b>
+          <span>${esc(k.class_code)} — ${esc(k.relationship)}</span></div>`).join('')
+      : '';
+    $('load').classList.add('hide');
+    $('form').classList.remove('hide');
+  } catch (e) { fail(e.message); }
+}
+
+async function finish() {
+  const err = $('err'); err.textContent = '';
+  const pin = $('pin').value.trim(), pin2 = $('pin2').value.trim();
+  if (!/^\d{4}$/.test(pin)) return err.textContent = 'الرقم السري يجب أن يكون أربعة أرقام';
+  if (pin !== pin2) return err.textContent = 'الرقمان غير متطابقين';
+  $('go').disabled = true; $('go').textContent = 'جارٍ التفعيل…';
+  try {
+    await api('/register/complete', { token:TOKEN, pin });
+    $('form').classList.add('hide');
+    $('done').classList.remove('hide');
+  } catch (e) {
+    if (BAD[e.message]) return fail(e.message);
+    err.textContent = 'تعذّر التفعيل. حاول مرة أخرى';
+    $('go').disabled = false; $('go').textContent = 'تفعيل الحساب';
+  }
+}
+
+document.addEventListener('input', e => {
+  if (e.target.id === 'pin' || e.target.id === 'pin2') {
+    const c = e.target.value.replace(/\D/g, '').slice(0, 4);
+    if (c !== e.target.value) e.target.value = c;
+  }
+});
+
+check();
+</script>
+</body>
+</html>
