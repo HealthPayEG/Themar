@@ -401,9 +401,13 @@ RENDER.points = async () => {
       <div class="grid">
         <div><label>الفصل</label><select id="as_class">${classOpts()}</select></div>
         <div><label>النقطة</label><select id="as_point">${pointOpts()}</select></div>
-        <div><button class="b" onclick="assignClass()">إسناد كل طلاب الفصل</button></div>
+        <div><button class="b" onclick="assignClass()">إسناد طلاب الفصل</button></div>
       </div>
-      <div class="hint">يغيّر نقطة كل طلاب الفصل دفعة واحدة. يمكن تعديل أي طالب بعدها من صفحة الطلاب.</div>
+      <div class="checks" style="margin-top:12px">
+        <label><input type="checkbox" id="as_free" checked>
+          لا تغيّر من له نقطة بالفعل (يحمي طلاب الباصات)</label>
+      </div>
+      <div class="hint">مع تفعيل الخيار يُسنَد فقط من لا نقطة له. أزل العلامة لتغيير الفصل بالكامل.</div>
     </div>`;
 };
 
@@ -428,8 +432,10 @@ async function delPoint(id) {
 async function assignClass() {
   try {
     const r = await api('/admin/points/assign-class', { method:'POST',
-      body:{ class_id:$('as_class').value, point_id:$('as_point').value || null } });
-    say(`تم إسناد ${AR(r.moved)} طالبًا`, true);
+      body:{ class_id:$('as_class').value, point_id:$('as_point').value || null,
+             only_unassigned: $('as_free').checked } });
+    say(`تم إسناد ${AR(r.moved)} طالبًا`
+        + (r.kept ? ` · تُرك ${AR(r.kept)} لهم نقطة أخرى` : ''), true);
     tab('points');
   } catch (e) { say(e.message); }
 }

@@ -75,14 +75,23 @@ admin.delete('/points/:id', async (req, res) => {
   } catch (e) { fail(res, e); }
 });
 
-/* move a whole class to one point in a single step */
+/* move a whole class to one point in a single step.
+   only_unassigned leaves students who already have a point alone — without it,
+   assigning a class would move its bus children off the bus point. */
 admin.post('/points/assign-class', async (req, res) => {
   try {
     const classId = int(req.body?.class_id), pointId = int(req.body?.point_id);
+    const onlyFree = req.body?.only_unassigned !== false;
     if (!classId) return bad(res, 'class_required');
     const { rowCount } = await q(
-      'UPDATE students SET point_id=$2 WHERE class_id=$1 AND active', [classId, pointId]);
-    res.json({ ok: true, moved: rowCount });
+      `UPDATE students SET point_id=$2
+        WHERE class_id=$1 AND active AND ($3 = false OR point_id IS NULL)`,
+      [classId, pointId, onlyFree]);
+    const { rows } = await q(
+      `SELECT count(*)::int AS kept FROM students
+        WHERE class_id=$1 AND active AND point_id IS NOT NULL AND point_id <> COALESCE($2,-1)`,
+      [classId, pointId]);
+    res.json({ ok: true, moved: rowCount, kept: onlyFree ? rows[0].kept : 0 });
   } catch (e) { fail(res, e); }
 });
 
