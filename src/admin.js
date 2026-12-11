@@ -2,7 +2,8 @@ import express from 'express';
 import bcrypt from 'bcryptjs';
 import { q, tx, logEvent, getSettings } from './db.js';
 import { requireStaff, newToken, hashToken } from './auth.js';
-import { TODAY, str, int, toId, normPhone, bad, fail, idParams, linkGuardian, readSettings } from './rules.js';
+import { TODAY, str, int, toId, normPhone, bad, fail, idParams, linkGuardian, readSettings,
+         isoDay, cairoToday } from './rules.js';
 
 export const admin = express.Router();
 admin.use(requireStaff('admin'));
@@ -165,7 +166,8 @@ admin.get('/students', async (req, res) => {
               c.code AS class_code, p.name AS point_name,
               COALESCE(json_agg(json_build_object(
                 'guardian_id', g.id, 'name', g.full_name, 'phone', g.phone,
-                'relationship', gs.relationship, 'role', gs.role
+                'relationship', gs.relationship, 'role', gs.role, 'expires_on', gs.expires_on,
+                'expired', gs.expires_on < ${TODAY}
               ) ORDER BY gs.role, g.full_name) FILTER (WHERE g.id IS NOT NULL), '[]') AS guardians
          FROM students s
          JOIN classes c ON c.id = s.class_id
@@ -289,7 +291,8 @@ admin.get('/guardians', async (req, res) => {
               (g.pin_hash IS NOT NULL) AS registered, g.locked_until,
               COALESCE(json_agg(json_build_object(
                 'student_id', s.id, 'name', s.full_name, 'class_code', c.code,
-                'relationship', gs.relationship, 'role', gs.role
+                'relationship', gs.relationship, 'role', gs.role, 'expires_on', gs.expires_on,
+                'expired', gs.expires_on < ${TODAY}
               ) ORDER BY s.full_name) FILTER (WHERE s.id IS NOT NULL), '[]') AS children
          FROM guardians g
          LEFT JOIN guardian_students gs ON gs.guardian_id = g.id AND gs.status='active'
@@ -405,11 +408,20 @@ admin.post('/guardians/:id/link', async (req, res) => {
   try {
     const studentId = toId(req.body?.student_id);
     const rel = str(req.body?.relationship).slice(0, 40);
+    const role = req.body?.role === 'authorized' ? 'authorized' : 'primary';
     if (!studentId) return bad(res, 'student_required');
     if (!rel) return bad(res, 'relationship_required');
+    let expiresOn = null;
+    if (role === 'authorized' && str(req.body?.expires_on)) {
+      expiresOn = isoDay(req.body.expires_on);
+      if (!expiresOn || expiresOn < cairoToday()) return bad(res, 'bad_date');
+    }
+    const { rows: [g] } = await q('SELECT 1 FROM guardians WHERE id = $1::int', [req.params.id]);
+    const { rows: [s] } = await q('SELECT 1 FROM students WHERE id = $1::int AND active', [studentId]);
+    if (!g || !s) return res.status(404).json({ error: 'not_found' });
     await tx(c => linkGuardian(c, {
       guardianId: Number(req.params.id), studentId, relationship: rel,
-      role: req.body?.role, staffId: req.user.staff_id, via: 'admin'
+      role, expiresOn, staffId: req.user.staff_id, via: 'admin'
     }));
     res.json({ ok: true });
   } catch (e) { fail(res, e); }

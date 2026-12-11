@@ -307,6 +307,7 @@ async function renderOut() {
       <div class="nm">${esc(r.full_name)}</div>
       <div class="meta">${esc(r.class_code)} · طلب رقم ${AR(r.number)} ·
         ${esc(r.guardian)}${r.relationship ? ' (' + esc(r.relationship) + ')' : ''}
+        ${r.role === 'authorized' ? ' <span class="chip warn">مفوّض</span>' : ''}
         · منذ ${AR(Math.floor(r.waited_s / 60))} د
         ${r.location_verified ? '' : ' <span class="chip bad">الموقع غير مؤكد</span>'}
         ${r.waited_s > staleS ? ' <span class="chip warn">ينتظر طويلًا</span>' : ''}
@@ -383,7 +384,7 @@ function doFind() {
           ${s.attendance === 'absent' ? ' · <span class="chip bad">غائب اليوم</span>' : ''}</div>
         <div class="meta" style="margin-top:8px"><b style="color:var(--slate)">من يحق له الاستلام:</b><br>
           ${s.guardians.length
-            ? s.guardians.map(g => `${esc(g.name)} — ${esc(g.relationship)}
+            ? s.guardians.map(g => `${esc(g.name)} — ${esc(g.relationship)}${g.role === 'authorized' ? ' <span class="chip warn">مفوّض</span>' : ''}
                 <a href="tel:${esc(g.phone)}" dir="ltr" style="color:var(--ink)">${esc(g.phone)}</a>
                 <button class="chip off" style="border:0;cursor:pointer;font-family:inherit"
                   onclick="manual(${s.id},${g.guardian_id})">طلب استلام</button>`).join('<br>')

@@ -114,7 +114,7 @@ staff.get('/queue', async (req, res) => {
               s.id AS student_id, s.full_name, c.code AS class_code,
               ps.status, ps.called_at, a.status AS attendance,
               g.full_name AS guardian, g.phone AS guardian_phone,
-              gs.relationship,
+              gs.relationship, gs.role,
               EXTRACT(EPOCH FROM (now() - r.created_at))::int AS waited_s
          FROM pickup_students ps
          JOIN pickup_requests r ON r.id = ps.request_id

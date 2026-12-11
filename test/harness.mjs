@@ -26,7 +26,14 @@ export async function start({ legacySql } = {}) {
   const db = await PGlite.create();
   if (legacySql) await db.exec(legacySql);
   const pgPort = await freePort();
-  const socket = new PGLiteSocketServer({ db, port: pgPort, host: '127.0.0.1' });
+  /* pg's pool throws a connection away after any SQL error (a duplicate
+     phone, say) and opens a fresh one while the old is still closing. With
+     the socket's default of one connection that overlap was refused about
+     one run in eight — the long-standing "intermittent core failure". The
+     app's own pool stays at one (PG_POOL_MAX below), so in-transaction
+     deadlocks still surface. */
+  const socket = new PGLiteSocketServer({ db, port: pgPort, host: '127.0.0.1', maxConnections: 4,
+    debug: !!process.env.SOCK_DEBUG });
   await socket.start();
   const url = `postgres://test:test@127.0.0.1:${pgPort}/postgres`;
 

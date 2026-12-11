@@ -72,18 +72,33 @@ export async function isAuthorised(c, guardianId, studentId) {
   return rows.length > 0;
 }
 
-/* create or restore a guardian ↔ student link — the academy's act, always logged */
-export async function linkGuardian(c, { guardianId, studentId, relationship, role = 'primary', staffId, via }) {
+/* create or restore a guardian ↔ student link — the academy's act, always logged.
+   role 'authorized' is someone the family trusts to collect (a friend's
+   parent, a driver); expiresOn, if given, ends that permission after the day. */
+export async function linkGuardian(c, { guardianId, studentId, relationship, role = 'primary',
+                                        expiresOn = null, staffId, via }) {
+  const r = role === 'authorized' ? 'authorized' : 'primary';
   await c.query(
-    `INSERT INTO guardian_students (guardian_id, student_id, relationship, role, status, approved_by, approved_at)
-     VALUES ($1::int, $2::int, $3, $4::link_role, 'active', $5::int, now())
+    `INSERT INTO guardian_students (guardian_id, student_id, relationship, role, expires_on,
+                                    status, approved_by, approved_at)
+     VALUES ($1::int, $2::int, $3::text, $4::link_role, $5::date, 'active', $6::int, now())
      ON CONFLICT (guardian_id, student_id) DO UPDATE
        SET status = 'active', relationship = EXCLUDED.relationship, role = EXCLUDED.role,
+           expires_on = EXCLUDED.expires_on,
            approved_by = EXCLUDED.approved_by, approved_at = now(), revoked_at = NULL`,
-    [guardianId, studentId, relationship, role === 'authorized' ? 'authorized' : 'primary', staffId]);
+    [guardianId, studentId, relationship, r, r === 'authorized' ? expiresOn : null, staffId]);
   await logEvent(c, { student_id: studentId, actor_type: 'staff', actor_id: staffId,
-    event: 'link_created', detail: { guardian_id: guardianId, role, via: via || 'admin' } });
+    event: 'link_created', detail: { guardian_id: guardianId, role: r, expires_on: expiresOn, via: via || 'admin' } });
 }
+
+/* 'YYYY-MM-DD' that is a real calendar day, or null */
+export function isoDay(v) {
+  const t = String(v ?? '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return null;
+  const d = new Date(t + 'T00:00:00Z');
+  return !isNaN(d) && d.toISOString().slice(0, 10) === t ? t : null;
+}
+export const cairoToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
 
 /* ---------- pickup requests ---------- */
 

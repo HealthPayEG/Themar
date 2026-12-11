@@ -60,9 +60,10 @@ export default async function ({ sql, actor, ok, head }) {
   ok((await A('/api/admin/guardians', { method:'POST', body:{ full_name:'مكرر الاسم الكامل', phone:'01012345678' }})).status === 400, 'duplicate phone refused');
 
   head('guardian ↔ student links');
-  await A(`/api/admin/guardians/${g1.id}/link`, { method:'POST', body:{ student_id:s1.id, relationship:'الأب' }});
-  await A(`/api/admin/guardians/${g1.id}/link`, { method:'POST', body:{ student_id:s2.id, relationship:'الأب' }});
-  await A(`/api/admin/guardians/${g2.id}/link`, { method:'POST', body:{ student_id:s3.id, relationship:'الأب' }});
+  for (const [g, s] of [[g1, s1], [g1, s2], [g2, s3]]) {
+    const r = await A(`/api/admin/guardians/${g.id}/link`, { method:'POST', body:{ student_id:s.id, relationship:'الأب' }});
+    ok(r.status === 200, `linked ${s.full_name}`, `${r.status} ${JSON.stringify(r.data)}`);
+  }
   const noRel = await A(`/api/admin/guardians/${g1.id}/link`, { method:'POST', body:{ student_id:s3.id }});
   ok(noRel.status === 400, 'link without a relationship refused');
 

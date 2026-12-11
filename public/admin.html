@@ -131,6 +131,60 @@ footer .s{color:var(--slate);font-weight:500}
   table{display:block;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch}
 }
 @media (prefers-reduced-motion:reduce){aside,.veil{transition:none}}
+
+/* ---------- dialog ---------- */
+.modal{position:fixed;inset:0;z-index:60;background:rgba(15,28,38,.5);display:none;
+ align-items:flex-end;justify-content:center}
+.modal.on{display:flex}
+.sheet{background:var(--paper);width:100%;max-width:560px;max-height:92dvh;overflow-y:auto;
+ border-radius:16px 16px 0 0;padding:18px 18px 22px}
+@media (min-width:921px){.modal{align-items:center}.sheet{border-radius:16px}}
+.sheet h2{font-size:17px;font-weight:600;margin-bottom:4px}
+.sheet .sub{font-size:13px;color:var(--mute);margin-bottom:14px}
+.sheet .field{margin-bottom:12px}
+.sheet .acts{display:flex;gap:8px;margin-top:16px}
+.sheet .acts .b{flex:1}
+.picks{margin-top:8px;border:1px solid var(--line);border-radius:10px;max-height:46dvh;overflow-y:auto}
+.picks button{display:flex;align-items:center;gap:8px;width:100%;border:0;border-bottom:1px solid #F1F4F6;
+ background:none;font-family:inherit;font-size:15px;color:var(--ink);text-align:right;padding:12px;cursor:pointer}
+.picks button:last-child{border-bottom:0}
+.picks button:disabled{color:var(--mute);cursor:default}
+.picks button .nm{flex:1;min-width:0}
+.picks button .muted{font-size:12.5px}
+.picks .none{padding:16px;text-align:center;color:var(--mute);font-size:13.5px}
+.chosen{display:flex;align-items:center;gap:10px;background:var(--go-soft);border-radius:10px;padding:11px 12px}
+.chosen b{flex:1}
+.gcard{padding:0}
+.ghead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid #F1F4F6}
+.ghead .who{flex:1;min-width:160px}
+.ghead .who b{display:block;font-size:15.5px}
+.ghead .who span{display:block;font-size:13px;color:var(--mute);text-align:right}
+.kids{padding:6px 16px}
+.kid{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dashed #EEF1F3}
+.kid:last-child{border-bottom:0}
+.kid .nm{flex:1;min-width:0;line-height:1.6}
+.gcard .row-acts{padding:12px 16px;background:#FAFBFC;border-top:1px solid #F1F4F6;flex-wrap:wrap}
+.note{background:var(--marigold-soft);color:#7A5400;font-size:13px;line-height:1.7;padding:10px 12px;border-radius:9px}
+
+/* ---------- registration review ---------- */
+.rq-tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.rq-tabs button{border:1px solid var(--line);background:var(--paper);font-family:inherit;font-size:14px;
+ padding:9px 16px;border-radius:10px;cursor:pointer;color:var(--slate);font-weight:500}
+.rq-tabs button.on{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+.rq{padding:0}
+.rq.pending{border-color:var(--marigold)}
+.rq .top{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.rq .top .who{flex:1;min-width:0}
+.rq .top .who b{display:block;font-size:16px;font-weight:600}
+.rq .top .who span{display:block;font-size:12.5px;color:var(--mute);margin-top:2px}
+.rq .claim{padding:14px 16px;border-bottom:1px solid #F1F4F6}
+.rq .said{font-size:14.5px;font-weight:600}
+.rq .said em{font-style:normal;color:var(--mute);font-weight:400;font-size:13px}
+.rq .two{display:grid;grid-template-columns:1fr 170px;gap:10px;margin-top:9px;align-items:end}
+@media (max-width:640px){.rq .two{grid-template-columns:1fr}}
+.rq .note{margin:12px 16px 0}
+.rq .foot{display:flex;gap:8px;flex-wrap:wrap;padding:14px 16px;background:#FAFBFC;align-items:center}
+.b.go{background:var(--go)}
 </style>
 </head>
 <body>
@@ -175,6 +229,10 @@ footer .s{color:var(--slate);font-weight:500}
   </div>
 </div>
 
+<div class="modal" id="modal" onclick="if (event.target === this) closeModal()">
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+</div>
+
 <script src="/common.js"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -204,7 +262,15 @@ const ERRORS = {
   server_error:'حدث خطأ في الخادم — حاول مرة أخرى',
   cannot_delete_self:'لا يمكنك حذف حسابك',
   student_required:'اختر الطالب',
-  relationship_required:'اكتب صلة القرابة',
+  relationship_required:'اختر صلة القرابة',
+  bad_date:'تاريخ الانتهاء غير صحيح — يجب أن يكون اليوم أو بعده',
+  not_found:'لم يُعثر عليه — حدّث الصفحة',
+  links_required:'اربط كل طفل بطالب واختر صلة القرابة',
+  reason_required:'اكتب سبب الرفض — سيراه ولي الأمر',
+  not_pending:'تمت مراجعة هذا الطلب بالفعل',
+  bad_student:'اختيار غير صحيح',
+  guardian_in_use:'لا يمكن الحذف — الحساب مرتبط ببيانات',
+  not_self_registered:'هذا الحساب أنشأته الإدارة وليس ولي الأمر',
   nothing_to_save:'لا يوجد ما يُحفظ'
 };
 const say = (t, ok) => { const m = $('msg'); m.textContent = ERRORS[t] || t;
@@ -271,7 +337,7 @@ const TABS = [
   { id:'students',  icon:'☺', label:'الطلاب',          title:'الطلاب',
     sub:'كل طالب له فصل ونقطة انتظار' },
   { id:'guardians', icon:'☏', label:'أولياء الأمور',   title:'أولياء الأمور',
-    sub:'الربط بالأبناء وإرسال رابط التسجيل' },
+    sub:'ربط كل ولي أمر أو مفوّض بالطلاب وإرسال رابط التسجيل' },
   { id:'staff',     icon:'✦', label:'المشرفون',        title:'المشرفون',
     sub:'حسابات الموظفين والنقاط التي يشرفون عليها' },
   { id:'settings',  icon:'⚙', label:'الإعدادات',       title:'الإعدادات',
@@ -541,7 +607,7 @@ RENDER.students = async () => {
         <td>${esc(s.class_code)}</td>
         <td>${s.point_name ? esc(s.point_name) : '<span class="chip bad">غير محددة</span>'}</td>
         <td>${s.guardians.length
-              ? s.guardians.map(g => `${esc(g.name)} <span class="muted">(${esc(g.relationship)})</span>`).join('<br>')
+              ? s.guardians.map(g => `${esc(g.name)} <span class="muted">(${esc(g.relationship)})</span> ${linkChip(g)}`).join('<br>')
               : '<span class="chip warn">لا يوجد</span>'}</td>
         <td><div class="row-acts">
           <button class="b ghost sm" onclick="editStudent(${s.id})">تعديل</button>
@@ -605,7 +671,7 @@ RENDER.guardians = async () => {
                  autocomplete="off" placeholder="01012345678"></div>
         <div><button class="b" onclick="addGuardian()">إضافة ولي أمر</button></div>
       </div>
-      <div class="hint">بعد الإضافة اربطه بأبنائه، ثم أرسل له رابط التسجيل لمرة واحدة.</div>
+      <div class="hint">بعد الإضافة اربطه بأبنائه — أو بطالب يستلمه بتفويض من أهله — ثم أرسل له رابط التسجيل لمرة واحدة.</div>
     </div>
 
     <div class="card">
@@ -615,28 +681,27 @@ RENDER.guardians = async () => {
       </div>
     </div>
 
-    <div class="card">
-      <table><thead><tr><th>الاسم</th><th>الهاتف</th><th>الأبناء</th>
-        <th>الحالة</th><th></th></tr></thead>
-      <tbody>${list.map(g => `<tr>
-        <td><b>${esc(g.full_name)}</b>${g.self_registered ? ' <span class="chip off">سجّل بنفسه</span>' : ''}</td>
-        <td dir="ltr" style="text-align:right">${esc(g.phone)}</td>
-        <td>${g.children.length ? g.children.map(k =>
-              `${esc(k.name)} <span class="muted">${esc(k.class_code)}</span>
-               <button class="b danger sm" style="padding:2px 7px;font-size:11px"
-                 onclick="unlink(${g.id},${k.student_id})">×</button>`).join('<br>')
-            : '<span class="chip warn">غير مرتبط</span>'}</td>
-        <td>${!g.active ? '<span class="chip off">موقوف</span>'
-             : g.registered ? '<span class="chip ok">مُفعّل</span>'
-             : '<span class="chip warn">لم يسجّل</span>'}</td>
-        <td><div class="row-acts">
-          <button class="b ghost sm" onclick="linkDialog(${g.id})">ربط ابن</button>
-          <button class="b ghost sm" onclick="sendLink(${g.id})">رابط التسجيل</button>
-          <button class="b danger sm" onclick="delGuardian(${g.id})">حذف</button>
-        </div></td></tr>`).join('') ||
-        '<tr><td colspan="5" class="empty"><b>لا يوجد أولياء أمور</b><p>أضف واحدًا أو استورد الكشف.</p></td></tr>'}
-      </tbody></table>
-    </div>`;
+    ${list.map(g => `<div class="card gcard">
+      <div class="ghead">
+        <div class="who"><b>${esc(g.full_name)}</b>
+          <span dir="ltr">${esc(g.phone)}</span></div>
+        ${g.self_registered ? '<span class="chip off">سجّل بنفسه</span>' : ''}
+        ${!g.active ? '<span class="chip off">موقوف</span>'
+          : g.registered ? '<span class="chip ok">مُفعّل</span>'
+          : '<span class="chip warn">لم يسجّل</span>'}
+      </div>
+      <div class="kids">${g.children.length ? g.children.map(k => `<div class="kid">
+          <div class="nm"><b>${esc(k.name)}</b> ${linkChip(k)}<br>
+            <span class="muted">${esc(k.class_code)} · ${esc(k.relationship)}</span></div>
+          <button class="b danger sm" title="إلغاء الربط" onclick="unlink(${g.id},${k.student_id})">إلغاء الربط</button>
+        </div>`).join('') : '<span class="chip warn">غير مرتبط بأي طالب</span>'}</div>
+      <div class="row-acts">
+        <button class="b sm" onclick="linkDialog(${g.id})">ربط طالب</button>
+        <button class="b ghost sm" onclick="sendLink(${g.id})">رابط التسجيل</button>
+        <button class="b danger sm" onclick="delGuardian(${g.id})">حذف</button>
+      </div></div>`).join('') ||
+      '<div class="card empty"><b>لا يوجد أولياء أمور</b><p>أضف واحدًا أو استورد الكشف.</p></div>'}
+    <div class="hint">${AR(list.length)} ولي أمر</div>`;
 };
 
 const PHONE_RE = /^01[0125][0-9]{8}$/;
@@ -657,19 +722,130 @@ async function addGuardian() {
   } catch (e) { say(e.message); }
 }
 
+/* ---------- dialog ---------- */
+function openModal(html) { $('sheet').innerHTML = html; $('modal').classList.add('on'); }
+function closeModal() { $('modal').classList.remove('on'); $('sheet').innerHTML = ''; }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+const msay = t => { const m = $('mmsg'); if (!m) return say(t);
+  m.textContent = ERRORS[t] || t; m.className = 'msg err'; };
+
+/* Arabic names are typed many ways: أ/إ/آ/ا, ة/ه, ى/ي, with or without
+   diacritics. Compare a folded form so «عمرو عبد الشافي» finds «عمرو عبدالشافي». */
+const fold = t => String(t || '')
+  .replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا')
+  .replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, '');
+const words = t => String(t || '').trim().split(/\s+/).map(fold).filter(Boolean);
+
+/* who a link is: a parent/guardian, or someone the family authorised */
+const RELATIONS = {
+  primary:    ['الأب', 'الأم', 'الجد', 'الجدة', 'العم', 'العمة', 'الخال', 'الخالة', 'الأخ', 'الأخت'],
+  authorized: ['مفوّض — صديق العائلة', 'مفوّض — قريب', 'مفوّض — السائق', 'مفوّض — المربية']
+};
+const relOptions = (sel = 'الأب') => `
+  <optgroup label="ولي أمر">${RELATIONS.primary.map(r =>
+    `<option data-role="primary" ${r === sel ? 'selected' : ''}>${r}</option>`).join('')}</optgroup>
+  <optgroup label="مفوّض بالاستلام (ليس ولي أمر)">${RELATIONS.authorized.map(r =>
+    `<option data-role="authorized" ${r === sel ? 'selected' : ''}>${r}</option>`).join('')}</optgroup>`;
+const relRole = el => el?.selectedOptions[0]?.dataset.role === 'authorized' ? 'authorized' : 'primary';
+
+const gCount = n => !n ? 'بلا ولي أمر' : n === 1 ? 'له ولي أمر واحد' : n === 2 ? 'له وليّا أمر' : 'له ' + AR(n) + ' أولياء أمور';
+
+function linkChip(k) {
+  if (k.role !== 'authorized') return '';
+  if (k.expired) return '<span class="chip bad">تفويض منتهٍ</span>';
+  return `<span class="chip warn">مفوّض${k.expires_on ? ' حتى ' + esc(k.expires_on) : ''}</span>`;
+}
+
+let LINK = null;   /* { gid, sid } while the dialog is open */
+
 function linkDialog(gid) {
-  const list = STUDENTS;
-  if (!list.length) return say('أضف الطلاب أولًا');
-  const names = list.map((s, i) => `${i + 1}) ${s.full_name} — ${s.class_code}`).join('\n');
-  const pick = prompt(`اكتب رقم الطالب:\n${names}`);
-  if (!pick) return;
-  const s = list[Number(pick) - 1];
-  if (!s) return say('اختيار غير صحيح');
-  const rel = prompt('صلة القرابة (الأب، الأم، الجد، السائق…):', 'الأب');
-  if (!rel) return;
-  api('/admin/guardians/' + gid + '/link', { method:'POST',
-    body:{ student_id:s.id, relationship:rel } })
-    .then(() => RENDER.guardians()).catch(e => say(e.message));
+  const g = GUARDIANS.find(x => x.id === gid);
+  if (!g) return;
+  if (!STUDENTS.length) return say('أضف الطلاب أولًا');
+  LINK = { gid, sid: null };
+  openModal(`
+    <h2>ربط طالب</h2>
+    <div class="sub">بـ ${esc(g.full_name)} — ابحث عن الطالب ثم اختر صلته به</div>
+    <div class="msg" id="mmsg"></div>
+    <div id="lk_find">
+      <label for="lk_q">اسم الطالب</label>
+      <input id="lk_q" placeholder="اكتب جزءًا من الاسم، مثل: عمرو عبد" autocomplete="off" oninput="drawPicks()">
+      <div class="picks" id="lk_list"></div>
+    </div>
+    <div id="lk_rest" class="hide"></div>
+    <div class="acts" id="lk_acts">
+      <button class="b ghost" onclick="closeModal()">إغلاق</button>
+    </div>`);
+  drawPicks();
+  setTimeout(() => $('lk_q')?.focus(), 50);
+}
+
+function drawPicks() {
+  const g = GUARDIANS.find(x => x.id === LINK.gid) || { children: [] };
+  const mine = new Set(g.children.map(k => k.student_id));
+  const ws = words($('lk_q').value);
+  if (!ws.length) {
+    $('lk_list').innerHTML = `<div class="none">اكتب حرفين على الأقل من اسم الطالب</div>`;
+    return;
+  }
+  const hits = STUDENTS.filter(s => { const n = fold(s.full_name); return ws.every(w => n.includes(w)); });
+  $('lk_list').innerHTML = hits.slice(0, 40).map(s => `
+    <button ${mine.has(s.id) ? 'disabled' : ''} onclick="pickStudent(${s.id})">
+      <span class="nm"><b>${esc(s.full_name)}</b><br>
+        <span class="muted">${esc(s.class_code)}${s.point_name ? ' · ' + esc(s.point_name) : ''}
+         · ${gCount(s.guardians.length)}</span></span>
+      ${mine.has(s.id) ? '<span class="chip ok">مرتبط بالفعل</span>' : '<span class="muted">اختيار ‹</span>'}
+    </button>`).join('')
+    || `<div class="none">لا يوجد طالب بهذا الاسم</div>`;
+}
+
+function pickStudent(sid) {
+  const s = STUDENTS.find(x => x.id === sid);
+  if (!s) return;
+  LINK.sid = sid;
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+  $('lk_find').classList.add('hide');
+  $('lk_rest').classList.remove('hide');
+  $('lk_rest').innerHTML = `
+    <div class="chosen field"><b>${esc(s.full_name)}</b><span class="muted">${esc(s.class_code)}</span>
+      <button class="b ghost sm" onclick="backToFind()">تغيير</button></div>
+    <div class="field"><label for="lk_rel">صلته بالطالب</label>
+      <select id="lk_rel" onchange="relChanged()">${relOptions()}</select></div>
+    <div id="lk_auth" class="hide">
+      <div class="field"><label for="lk_exp">ينتهي التفويض بعد يوم (اختياري)</label>
+        <input id="lk_exp" type="date" min="${today}" dir="ltr">
+        <div class="hint">اتركه فارغًا ليبقى التفويض قائمًا حتى تلغيه.</div></div>
+      <div class="note">المفوّض يستطيع طلب استلام هذا الطالب فقط، ويظهر للمشرفين بعلامة «مفوّض».
+        احتفظ بموافقة مكتوبة من ولي أمر الطالب.</div>
+    </div>`;
+  $('lk_acts').innerHTML = `
+    <button class="b" onclick="saveLink()">ربط</button>
+    <button class="b ghost" onclick="closeModal()">إلغاء</button>`;
+}
+
+function backToFind() {
+  LINK.sid = null;
+  $('lk_rest').classList.add('hide');
+  $('lk_find').classList.remove('hide');
+  $('lk_acts').innerHTML = `<button class="b ghost" onclick="closeModal()">إغلاق</button>`;
+  $('lk_q').focus();
+}
+
+function relChanged() {
+  $('lk_auth').classList.toggle('hide', relRole($('lk_rel')) !== 'authorized');
+}
+
+async function saveLink() {
+  const el = $('lk_rel');
+  const role = relRole(el);
+  try {
+    await api('/admin/guardians/' + LINK.gid + '/link', { method:'POST', body:{
+      student_id: LINK.sid, relationship: el.value, role,
+      expires_on: role === 'authorized' ? ($('lk_exp').value || null) : null } });
+    closeModal();
+    await RENDER.guardians();
+    say('تم الربط', true);
+  } catch (e) { msay(e.message); }
 }
 
 async function unlink(gid, sid) {
@@ -708,17 +884,120 @@ document.addEventListener('input', e => {
 });
 
 /* ---------- registration requests ---------- */
+/* A parent's form is only a claim. Each typed child is matched here to a
+   real student, and approval is the academy asserting the relationship. */
+let RQ_TAB = 'pending', RQ_ROWS = [], RQ_CANDIDATES = {};
+
 RENDER.requests = async () => {
+  await refs();
+  const rows = await api('/requests/?status=' + RQ_TAB).catch(() => []);
+  const classIds = [...new Set(rows.flatMap(r => (r.children || []).map(k => k.class_id)))];
+  await Promise.all(classIds.map(async id => {
+    if (!RQ_CANDIDATES[id]) RQ_CANDIDATES[id] = await api('/requests/candidates?class_id=' + id).catch(() => []);
+  }));
+  RQ_ROWS = rows;
+  await pendingCount();
+
   $('view').innerHTML = `
-    <div class="card">
-      <h2>طلبات تسجيل أولياء الأمور</h2>
-      <p class="muted" style="line-height:1.8;margin-bottom:14px">
-        ولي الأمر يكتب أسماء أبنائه، والأكاديمية هي من تؤكد الصلة. قبل الاعتماد
-        لا يستطيع طلب استلام أي طالب.</p>
-      <button class="b" onclick="location.href='/requests'">فتح صفحة المراجعة</button>
-    </div>`;
-  pendingCount();
+    <div class="rq-tabs">
+      <button class="${RQ_TAB === 'pending' ? 'on' : ''}" onclick="rqTab('pending')">قيد المراجعة${PENDING ? ' (' + AR(PENDING) + ')' : ''}</button>
+      <button class="${RQ_TAB === 'approved' ? 'on' : ''}" onclick="rqTab('approved')">معتمدة</button>
+      <button class="${RQ_TAB === 'rejected' ? 'on' : ''}" onclick="rqTab('rejected')">مرفوضة</button>
+    </div>
+    ${rows.length ? rows.map(rqCard).join('') : `<div class="card empty">
+      <b>${RQ_TAB === 'pending' ? 'لا توجد طلبات قيد المراجعة' : 'لا توجد طلبات هنا'}</b>
+      <p>${RQ_TAB === 'pending' ? 'ستظهر هنا طلبات أولياء الأمور الذين سجّلوا بأنفسهم.' : ''}</p></div>`}`;
 };
+
+function rqTab(t) { RQ_TAB = t; RENDER.requests(); }
+
+const rqClass = id => { const c = CLASSES.find(x => x.id === id);
+  return c ? esc(c.code) + (c.grade ? ' — ' + esc(c.grade) : '') : 'فصل غير معروف'; };
+
+function rqCard(r) {
+  const kids = r.children || [];
+  const pending = r.status === 'pending';
+  const head = `<div class="top"><div class="who"><b>${esc(r.full_name)}</b>
+      <span dir="ltr" style="text-align:right">${esc(r.phone)}</span></div>
+    ${r.status === 'approved' ? '<span class="chip ok">معتمد</span>'
+      : r.status === 'rejected' ? '<span class="chip bad">مرفوض</span>'
+      : '<span class="chip warn">قيد المراجعة</span>'}</div>`;
+
+  if (!pending) return `<div class="card rq">${head}
+    ${kids.map(k => `<div class="claim"><div class="said">${esc(k.name)} <em>— ${rqClass(k.class_id)}</em></div></div>`).join('')}
+    ${r.reject_reason ? `<div class="note" style="margin-bottom:12px"><b>سبب الرفض:</b> ${esc(r.reject_reason)}</div>` : ''}
+    <div class="foot"><span class="muted">${r.reviewed_by ? 'راجعه ' + esc(r.reviewed_by) : ''}
+      ${r.reviewed_at ? ' · ' + when(r.reviewed_at) : ''}
+      ${Number(r.linked) ? ' · مرتبط بعدد ' + AR(r.linked) + ' من الطلاب' : ''}</span></div></div>`;
+
+  const claims = kids.map((k, i) => {
+    const list = RQ_CANDIDATES[k.class_id] || [];
+    const guess = rqGuess(k.name, list);
+    return `<div class="claim">
+      <div class="said">كتب: ${esc(k.name)} <em>— ${rqClass(k.class_id)}</em></div>
+      <div class="two">
+        <div><label>الطالب في كشف الأكاديمية</label>
+          <select id="rs_${r.id}_${i}"><option value="">— لم أجده —</option>
+            ${list.map(s => `<option value="${s.id}" ${s.id === guess ? 'selected' : ''}>${esc(s.full_name)} — ${gCount(Number(s.guardians))}</option>`).join('')}
+          </select></div>
+        <div><label>صلة القرابة</label><select id="rr_${r.id}_${i}">${relOptions()}</select></div>
+      </div></div>`;
+  }).join('');
+
+  return `<div class="card rq pending">${head}${claims}
+    <div class="note">اتصل بالرقم وتأكد من صلة هذا الشخص بالطالب قبل الاعتماد. الاعتماد يمنحه حق طلب الاستلام.</div>
+    <div class="foot">
+      <button class="b go" onclick="rqApprove(${r.id})">اعتماد وربط الطلاب</button>
+      <button class="b danger" onclick="rqReject(${r.id})">رفض</button>
+      <button class="b ghost" onclick="rqDrop(${r.id})">حذف الطلب والحساب</button>
+      <span class="muted">قُدّم ${when(r.created_at)}</span>
+    </div></div>`;
+}
+
+/* the closest name in the claimed class as a default — the admin confirms it */
+function rqGuess(name, list) {
+  const ws = words(name).filter(w => w.length > 2);
+  let best = null, score = 0;
+  list.forEach(s => {
+    const n = fold(s.full_name);
+    let sc = ws.reduce((a, w) => a + (n.includes(w) ? 1 : 0), 0);
+    if (n === fold(name)) sc += 5;
+    if (sc > score) { score = sc; best = s.id; }
+  });
+  return score >= 2 ? best : null;
+}
+
+async function rqApprove(id) {
+  const r = RQ_ROWS.find(x => x.id === id);
+  if (!r) return;
+  const n = (r.children || []).length, links = [];
+  for (let i = 0; i < n; i++) {
+    const sid = $(`rs_${id}_${i}`)?.value, rel = $(`rr_${id}_${i}`);
+    if (sid) links.push({ student_id: Number(sid), relationship: rel.value, role: relRole(rel) });
+  }
+  if (!links.length) return say('links_required');
+  if (links.length < n && !confirm(`سيُربط ${AR(links.length)} من ${AR(n)} فقط. متابعة؟`)) return;
+  if (!confirm('تأكيد الاعتماد؟ سيتمكن من طلب استلام هؤلاء الطلاب.')) return;
+  try { await api(`/requests/${id}/approve`, { method:'POST', body:{ links } });
+        await RENDER.requests(); say('تم الاعتماد', true); }
+  catch (e) { say(e.message); }
+}
+
+async function rqReject(id) {
+  const reason = prompt('سبب الرفض — سيظهر لولي الأمر داخل التطبيق:', '');
+  if (reason === null) return;
+  if (reason.trim().length < 3) return say('reason_required');
+  try { await api(`/requests/${id}/reject`, { method:'POST', body:{ reason } });
+        await RENDER.requests(); say('تم الرفض', true); }
+  catch (e) { say(e.message); }
+}
+
+async function rqDrop(id) {
+  const r = RQ_ROWS.find(x => x.id === id) || {};
+  if (!confirm(`حذف طلب ${r.full_name || ''} وحسابه نهائيًا؟\n\nيُستخدم للطلبات غير الجادة فقط.`)) return;
+  try { await api('/requests/' + id, { method:'DELETE' }); await RENDER.requests(); say('تم الحذف', true); }
+  catch (e) { say(e.message); }
+}
 
 /* ---------- staff ---------- */
 RENDER.staff = async () => {
@@ -960,7 +1239,8 @@ function start(me) {
   show('app');
   drawNav();
   pendingCount();
-  tab('board');
+  const want = location.hash.slice(1);
+  tab(TABS.some(t => t.id === want) ? want : 'board');
 }
 
 fetch('/api/me').then(r => r.ok ? r.json() : null).then(m => {
