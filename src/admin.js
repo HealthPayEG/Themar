@@ -2,27 +2,25 @@ import express from 'express';
 import bcrypt from 'bcryptjs';
 import { q, tx, logEvent, getSettings } from './db.js';
 import { requireStaff, newToken, hashToken } from './auth.js';
+import { TODAY, str, int, toId, normPhone, bad, fail, idParams, linkGuardian, readSettings } from './rules.js';
 
 export const admin = express.Router();
 admin.use(requireStaff('admin'));
+idParams(admin, 'id', 'studentId');
 
-const TODAY = `cairo_today()`;
-const bad = (res, m) => res.status(400).json({ error: m });
-const fail = (res, e) => { console.error(e); res.status(500).json({ error: 'server_error' }); };
-const str = v => String(v ?? '').trim();
-/* null, undefined and '' mean "not given" — Number() would turn them into 0,
-   and 0 as a point_id is a foreign key to nothing, which the database refuses */
-const int = v => {
-  if (v === null || v === undefined || v === '') return null;
-  const n = Number(v);
-  return Number.isInteger(n) ? n : null;
-};
-/* ids are serial, so anything below 1 is "none" */
-const toId = v => { const n = int(v); return n !== null && n > 0 ? n : null; };
-
-function normPhone(p) {
-  const d = String(p || '').replace(/\D/g, '').replace(/^20/, '0');
-  return /^01[0125]\d{8}$/.test(d) ? d : null;
+/* a fresh registration link retires any earlier unused one for that parent,
+   so a link sent to the wrong number can be cancelled by sending a new one */
+async function issueToken(c, guardianId, staffId) {
+  const s = await readSettings(c);   // through the transaction's own connection
+  const token = newToken();
+  await c.query(
+    `UPDATE registration_tokens SET expires_at = now()
+      WHERE guardian_id = $1::int AND used_at IS NULL AND expires_at > now()`, [guardianId]);
+  await c.query(
+    `INSERT INTO registration_tokens (guardian_id, token_hash, created_by, expires_at)
+     VALUES ($1::int, $2, $3::int, now() + make_interval(hours => $4::int))`,
+    [guardianId, hashToken(token), staffId, Number(s.token_hours || 48)]);
+  return { link: '/r/' + token, hours: Number(s.token_hours || 48) };
 }
 
 /* ====================== waiting points ====================== */
@@ -341,21 +339,16 @@ admin.patch('/guardians/:id', async (req, res) => {
 /* reset a forgotten PIN: clears it and issues a fresh registration link */
 admin.post('/guardians/:id/reset', async (req, res) => {
   try {
-    const s = await getSettings();
-    const token = newToken();
-    await tx(async c => {
+    const out = await tx(async c => {
       await c.query(
-        `UPDATE guardians SET pin_hash=NULL, failed_pins=0, locked_until=NULL WHERE id=$1`,
+        `UPDATE guardians SET pin_hash = NULL, failed_pins = 0, locked_until = NULL WHERE id = $1::int`,
         [req.params.id]);
       await c.query(
-        `UPDATE sessions SET revoked_at=now() WHERE guardian_id=$1 AND revoked_at IS NULL`,
+        `UPDATE sessions SET revoked_at = now() WHERE guardian_id = $1::int AND revoked_at IS NULL`,
         [req.params.id]);
-      await c.query(
-        `INSERT INTO registration_tokens (guardian_id, token_hash, created_by, expires_at)
-         VALUES ($1,$2,$3, now() + make_interval(hours => $4))`,
-        [req.params.id, hashToken(token), req.user.staff_id, Number(s.token_hours || 48)]);
+      return issueToken(c, Number(req.params.id), req.user.staff_id);
     });
-    res.json({ ok: true, link: '/r/' + token });
+    res.json({ ok: true, link: out.link });
   } catch (e) { fail(res, e); }
 });
 
@@ -411,22 +404,13 @@ admin.post('/guardians/import', async (req, res) => {
 admin.post('/guardians/:id/link', async (req, res) => {
   try {
     const studentId = toId(req.body?.student_id);
-    const rel = str(req.body?.relationship);
-    const role = req.body?.role === 'authorized' ? 'authorized' : 'primary';
+    const rel = str(req.body?.relationship).slice(0, 40);
     if (!studentId) return bad(res, 'student_required');
     if (!rel) return bad(res, 'relationship_required');
-
-    await tx(async c => {
-      await c.query(
-        `INSERT INTO guardian_students (guardian_id,student_id,relationship,role,status,approved_by,approved_at)
-         VALUES ($1,$2,$3,$4,'active',$5,now())
-         ON CONFLICT (guardian_id,student_id) DO UPDATE
-           SET status='active', relationship=EXCLUDED.relationship, role=EXCLUDED.role,
-               approved_by=EXCLUDED.approved_by, approved_at=now(), revoked_at=NULL`,
-        [req.params.id, studentId, rel, role, req.user.staff_id]);
-      await logEvent(c, { student_id: studentId, actor_type: 'staff', actor_id: req.user.staff_id,
-        event: 'link_created', detail: { guardian_id: Number(req.params.id), role } });
-    });
+    await tx(c => linkGuardian(c, {
+      guardianId: Number(req.params.id), studentId, relationship: rel,
+      role: req.body?.role, staffId: req.user.staff_id, via: 'admin'
+    }));
     res.json({ ok: true });
   } catch (e) { fail(res, e); }
 });
@@ -449,13 +433,7 @@ admin.delete('/guardians/:id/link/:studentId', async (req, res) => {
 
 admin.post('/guardians/:id/token', async (req, res) => {
   try {
-    const s = await getSettings();
-    const token = newToken();
-    await q(
-      `INSERT INTO registration_tokens (guardian_id, token_hash, created_by, expires_at)
-       VALUES ($1,$2,$3, now() + make_interval(hours => $4))`,
-      [req.params.id, hashToken(token), req.user.staff_id, Number(s.token_hours || 48)]);
-    res.json({ link: '/r/' + token, hours: Number(s.token_hours || 48) });
+    res.json(await tx(c => issueToken(c, Number(req.params.id), req.user.staff_id)));
   } catch (e) { fail(res, e); }
 });
 
@@ -497,6 +475,15 @@ admin.post('/staff', async (req, res) => {
 admin.patch('/staff/:id', async (req, res) => {
   try {
     const b = req.body || {};
+    /* demoting or switching off the last active admin would lock everyone
+       out of the console with no way back except the command line */
+    const losesAdmin = (b.role && b.role !== 'admin') || b.active === false;
+    if (losesAdmin) {
+      const { rows: [me] } = await q('SELECT role, active FROM staff WHERE id = $1::int', [req.params.id]);
+      const { rows: [n] } = await q(
+        `SELECT count(*)::int AS n FROM staff WHERE role = 'admin' AND active AND deleted_at IS NULL`);
+      if (me?.role === 'admin' && me.active && n.n <= 1) return bad(res, 'last_admin');
+    }
     const points = Array.isArray(b.points) ? b.points.map(toId).filter(Boolean) : null;
     const { rows } = await q(
       `UPDATE staff SET
@@ -584,7 +571,11 @@ admin.get('/board', async (req, res) => {
            (SELECT count(*) FROM attendance WHERE day=${TODAY} AND status='late')::int AS late,
            (SELECT count(*) FROM attendance WHERE day=${TODAY} AND status IN ('absent','excused'))::int AS absent,
            (SELECT count(*) FROM departures WHERE day=${TODAY} AND kind='bus')::int AS by_bus,
-           (SELECT count(*) FROM departures WHERE day=${TODAY})::int AS left_total`),
+           (SELECT count(*) FROM departures WHERE day=${TODAY})::int AS left_total,
+           (SELECT count(*) FROM attendance a
+             WHERE a.day=${TODAY} AND a.status IN ('present','late')
+               AND NOT EXISTS (SELECT 1 FROM departures d
+                                WHERE d.student_id=a.student_id AND d.day=${TODAY}))::int AS still_in`),
       q(`SELECT p.id, p.name, p.kind,
                 (SELECT count(*) FROM students s WHERE s.active AND s.point_id=p.id)::int AS students,
                 (SELECT count(*) FROM students s
@@ -607,7 +598,7 @@ admin.get('/board', async (req, res) => {
     const t = totals.rows[0];
     res.json({
       ...t,
-      still_in: Math.max(0, (t.present + t.late) - t.left_total),
+      still_in: t.still_in,
       attendance_pct: t.students ? Math.round(((t.present + t.late) / t.students) * 100) : 0,
       points: points.rows,
       open: open.rows

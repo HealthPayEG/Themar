@@ -175,11 +175,9 @@ footer .s{color:var(--slate);font-weight:500}
   </div>
 </div>
 
+<script src="/common.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
-  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const AR = n => String(n ?? '').replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 const time = t => t ? new Date(t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}) : '—';
 const when = t => t ? new Date(t).toLocaleString('ar-EG',
   {day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}) : '—';
@@ -200,7 +198,10 @@ const ERRORS = {
   bad_role:'اختر الصلاحية',
   class_in_use:'لا يمكن حذف فصل به طلاب',
   point_in_use:'لا يمكن حذف نقطة بها طلاب',
-  last_admin:'لا يمكن حذف آخر مدير',
+  last_admin:'لا يمكن حذف أو إيقاف أو تغيير صلاحية آخر مدير — أضف مديرًا آخر أولًا',
+  bad_id:'طلب غير صحيح',
+  cross_origin:'طلب مرفوض',
+  server_error:'حدث خطأ في الخادم — حاول مرة أخرى',
   cannot_delete_self:'لا يمكنك حذف حسابك',
   student_required:'اختر الطالب',
   relationship_required:'اكتب صلة القرابة',

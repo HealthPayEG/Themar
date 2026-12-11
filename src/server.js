@@ -1,6 +1,7 @@
 import express from 'express';
 import cookieParser from 'cookie-parser';
-import { q } from './db.js';
+import { q, tx } from './db.js';
+import { expireStaleRequests } from './rules.js';
 import { admin } from './admin.js';
 import { parent } from './parent.js';
 import { staff as staffApi } from './staff.js';
@@ -18,18 +19,51 @@ app.set('trust proxy', 1);
    has to sit above the row cap the import page advertises */
 app.use(express.json({ limit: '2mb' }));
 app.use(cookieParser());
+/* The pages use inline scripts, so 'unsafe-inline' stays. What the policy
+   still buys: if a script were ever injected, it could not load code from
+   elsewhere or send anything to another server (connect-src 'self'). */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src https://fonts.gstatic.com",
+  "img-src 'self' data:",
+  "connect-src 'self'",
+  "frame-ancestors 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "object-src 'none'"
+].join('; ');
+
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
   res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Content-Security-Policy', CSP);
+  res.setHeader('Permissions-Policy', 'geolocation=(self), camera=(), microphone=(), payment=()');
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   next();
 });
 
+/* Defence in depth against cross-site requests. The session cookie is
+   SameSite=Lax, which already stops browsers sending it on a cross-site
+   POST; this also refuses any write whose Origin names another site. */
+app.use('/api', (req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD') return next();
+  const origin = req.get('origin');
+  if (!origin) return next();
+  let host = null;
+  try { host = new URL(origin).host; } catch {}
+  const self = req.get('x-forwarded-host') || req.get('host');
+  if (host && host === self) return next();
+  res.status(403).json({ error: 'cross_origin' });
+});
+
+/* says only whether the service and its database answer — no counts, no
+   clock, nothing a stranger can learn from */
 app.get('/health', async (req, res) => {
-  try {
-    const r = await q('SELECT now() AS db_time, (SELECT count(*) FROM students) AS students');
-    res.json({ ok: true, db_time: r.rows[0].db_time, students: Number(r.rows[0].students) });
-  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+  try { await q('SELECT 1'); res.json({ ok: true }); }
+  catch { res.status(503).json({ ok: false }); }
 });
 
 /* Express 4 does not catch a rejected promise from an async handler: it
@@ -42,8 +76,10 @@ const route = fn => (req, res, next) =>
 /* ---------- staff auth ---------- */
 app.post('/api/staff/login', route(async (req, res) => {
   const { username, password } = req.body || {};
-  const key = 'login:' + (username || '') + ':' + req.ip;
-  if (!throttle(key)) return res.status(429).json({ error: 'too_many_attempts' });
+  const key = 'login:' + String(username || '').slice(0, 40) + ':' + req.ip;
+  /* per account, and per address across all accounts */
+  if (!throttle('login-ip:' + req.ip, 20) || !throttle(key))
+    return res.status(429).json({ error: 'too_many_attempts' });
   const s = await checkPassword(String(username || '').trim(), String(password || ''));
   if (!s) return res.status(401).json({ error: 'bad_credentials' });
   clearThrottle(key);
@@ -75,7 +111,14 @@ app.use('/api/requests', requests);
 /* registration links: /r/<token> — the page reads the token from the URL itself */
 app.get('/r/:token', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'register.html')));
 
-app.use(express.static(PUBLIC_DIR, { extensions: ['html'] }));
+/* pages and their shared script are checked on every load, so a deploy is
+   live at once and a page never runs against an older common.js */
+app.use(express.static(PUBLIC_DIR, {
+  extensions: ['html'],
+  setHeaders: (res, file) => {
+    if (/\.(html|js)$/.test(file)) res.setHeader('Cache-Control', 'no-cache');
+  }
+}));
 
 /* body-parser reports a too-large or malformed body with its own status.
    Reporting those as 500 hides a client mistake behind a server fault and
@@ -90,10 +133,18 @@ app.use((err, req, res, next) => {
   res.status(status).json({ error: code });
 });
 
-/* Last resort. A stray rejection should cost one request, not the service;
-   systemd restarts us on a genuine crash. */
+/* Last resort.
+   A stray rejected promise costs one request: every handler is wrapped, so
+   one reaching here is a bug to log, not a reason to drop every screen.
+   An uncaught exception is different — after one, the process state is
+   undefined. Log it and exit; systemd starts a clean process in 3 seconds.
+   (An earlier version logged and carried on, which kept a half-started
+   release answering /health and defeated the deploy's automatic rollback.) */
 process.on('unhandledRejection', e => console.error('unhandled rejection:', e));
-process.on('uncaughtException', e => { console.error('uncaught exception:', e); });
+process.on('uncaughtException', e => {
+  console.error('uncaught exception — exiting for a clean restart:', e);
+  process.exit(1);
+});
 
 /* expired and revoked sessions are of no further use; a parent session
    lasts 90 days, so sweep daily rather than never. */
@@ -107,6 +158,17 @@ async function pruneSessions() {
 }
 setTimeout(pruneSessions, 30_000).unref?.();
 setInterval(pruneSessions, 24 * 60 * 60 * 1000).unref?.();
+
+/* close requests left open from earlier days — otherwise one unfinished
+   pickup blocks that child for every day after it */
+async function sweepStale() {
+  try {
+    const n = await tx(c => expireStaleRequests(c));
+    if (n) console.log(`closed ${n} request(s) left open from an earlier day`);
+  } catch (e) { console.error('stale sweep failed:', e.message); }
+}
+setTimeout(sweepStale, 5_000).unref?.();
+setInterval(sweepStale, 10 * 60 * 1000).unref?.();
 
 const server = app.listen(process.env.PORT || 3000, '127.0.0.1', () => console.log('themar up'));
 for (const sig of ['SIGTERM', 'SIGINT'])

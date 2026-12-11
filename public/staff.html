@@ -125,11 +125,9 @@ footer .s{color:var(--slate);font-weight:500}
   <footer><div class="s">صدقة جارية، نسألكم الدعاء</div><div>أكاديمية ثمار</div></footer>
 </div>
 
+<script src="/common.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
-  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const AR = n => String(n ?? '').replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 const time = t => t ? new Date(t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}) : '';
 
 const ERRORS = {
@@ -141,7 +139,14 @@ const ERRORS = {
   already_active:'يوجد طلب مفتوح لهذا الطالب',
   not_authorized_for_student:'هذا الشخص غير مصرّح له باستلام الطالب',
   reason_required:'اكتب السبب',
-  point_required:'اختر النقطة'
+  point_required:'اختر النقطة',
+  forbidden:'هذا الإجراء لمشرف البوابة أو الإدارة فقط',
+  already_departed:'انصرف الطالب اليوم بالفعل — تراجع أولًا إن كان خطأ',
+  request_closed:'انتهى هذا الطلب',
+  not_open:'الطالب ليس في طلب مفتوح',
+  not_departed:'لم يُسجَّل انصراف لهذا الطالب',
+  bad_id:'طلب غير صحيح',
+  server_error:'حدث خطأ في الخادم — حاول مرة أخرى'
 };
 const say = (t, ok) => { const m = $('msg'); m.textContent = ERRORS[t] || t;
   m.className = 'msg ' + (ok ? 'ok' : 'err');
@@ -284,7 +289,8 @@ async function renderOut() {
       ${d.students.map(s => `<div class="item ${s.departed ? 'done' : ''}">
         <div class="nm">${esc(s.full_name)}</div>
         <div class="meta">${esc(s.class_code)}
-          ${s.departed ? ' · ركب ' + time(s.recorded_at) : ''}</div>
+          ${s.departed ? ' · ركب ' + time(s.recorded_at) : ''}
+          ${!s.departed && s.attendance === 'absent' ? ' · <span class="chip bad">غائب اليوم</span>' : ''}</div>
         <div class="acts">${s.departed
           ? `<button class="ghost" onclick="undoDep(${s.id})">تراجع</button>`
           : `<button class="go" onclick="bus(${s.id})">ركب الباص</button>`}</div>
@@ -294,6 +300,7 @@ async function renderOut() {
 
   const q = d.queue || [];
   const isGate = ME.role === 'gate' || ME.role === 'admin';
+  const staleS = (d.stale_minutes || 8) * 60;
   $('view').innerHTML = q.length ? `
     <div class="count">${AR(q.length)} في الانتظار</div>
     ${q.map(r => `<div class="item ${r.status === 'called' ? 'called' : ''}">
@@ -302,13 +309,16 @@ async function renderOut() {
         ${esc(r.guardian)}${r.relationship ? ' (' + esc(r.relationship) + ')' : ''}
         · منذ ${AR(Math.floor(r.waited_s / 60))} د
         ${r.location_verified ? '' : ' <span class="chip bad">الموقع غير مؤكد</span>'}
+        ${r.waited_s > staleS ? ' <span class="chip warn">ينتظر طويلًا</span>' : ''}
+        ${r.attendance === 'absent' ? ' <span class="chip bad">مسجّل غائب اليوم</span>' : ''}
         ${r.status === 'called' ? ' <span class="chip warn">تم النداء ' + time(r.called_at) + '</span>' : ''}
       </div>
       <div class="acts">
         ${r.status === 'waiting'
           ? `<button onclick="call(${r.request_id},${r.student_id})">تم النداء</button>` : ''}
         ${isGate
-          ? `<button class="go" onclick="hand(${r.request_id},${r.student_id})">تم التسليم</button>` : ''}
+          ? `<button class="go" onclick="hand(${r.request_id},${r.student_id})">تم التسليم</button>
+             <button class="ghost" onclick="cancelReq(${r.request_id},${r.student_id})">إلغاء</button>` : ''}
         <a class="ghost" href="tel:${esc(r.guardian_phone)}"
            style="display:inline-flex;align-items:center;justify-content:center;
                   border:1px solid var(--line);border-radius:10px;padding:12px 15px;
@@ -327,6 +337,13 @@ async function call(req, st) {
 }
 async function hand(req, st) {
   try { await api('/staff/hand', { method:'POST', body:{ request_id:req, student_id:st } }); renderOut(); }
+  catch (e) { say(e.message); }
+}
+async function cancelReq(req, st) {
+  const reason = prompt('سبب الإلغاء (مثلًا: غادر ولي الأمر، استلمه شخص آخر):', '');
+  if (reason === null) return;
+  if (reason.trim().length < 3) return say('reason_required');
+  try { await api('/staff/cancel', { method:'POST', body:{ request_id:req, student_id:st, reason } }); renderOut(); }
   catch (e) { say(e.message); }
 }
 async function bus(id) {

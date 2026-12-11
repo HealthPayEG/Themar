@@ -118,11 +118,9 @@ footer .s{color:var(--slate);font-weight:500}
 
 <footer><div class="s">صدقة جارية، نسألكم الدعاء</div><div>أكاديمية ثمار</div></footer>
 
+<script src="/common.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
-  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const AR = n => String(n ?? '').replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 const time = t => t ? new Date(t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'}) : '';
 
 const ERR = {
@@ -135,7 +133,12 @@ const ERR = {
   not_your_child:'هذا الطالب غير مرتبط بحسابك',
   no_students:'اختر ابنًا واحدًا على الأقل',
   outside_window:'خارج موعد الانصراف — تواصل مع إدارة الأكاديمية',
-  cannot_cancel:'لا يمكن الإلغاء بعد بدء التسليم'
+  cannot_cancel:'لا يمكن إلغاء هذا الطلب',
+  already_called:'تم نداء الطفل بالفعل وهو في الطريق — تواصل مع موظف البوابة',
+  already_departed:'انصرف الطفل اليوم بالفعل',
+  request_closed:'انتهى هذا الطلب',
+  bad_id:'طلب غير صحيح',
+  server_error:'حدث خطأ — حاول مرة أخرى'
 };
 
 async function api(path, body, method) {
@@ -244,7 +247,9 @@ function drawChildren() {
       $('reqFlags').innerHTML = `<div class="notice"><span>⚠︎</span><span>
         لم يتم تأكيد موقعك. قد يطلب منك موظف البوابة الانتظار حتى التأكد.</span></div>`;
 
-    const canCancel = kids.every(k => k.status !== 'handed');
+    /* the server refuses a cancel once any child has been called; the button
+       follows the same rule so it never offers what will be refused */
+    const canCancel = kids.every(k => k.status === 'waiting');
     $('actions').innerHTML = canCancel
       ? `<button class="btn ghost" onclick="cancel(${ME.active.id})">إلغاء الطلب</button>` : '';
     return;

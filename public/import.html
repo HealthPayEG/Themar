@@ -88,11 +88,9 @@ footer .s{color:var(--slate);font-weight:500}
 
 <footer><div class="s">صدقة جارية، نسألكم الدعاء</div><div>أكاديمية ثمار</div></footer>
 
+<script src="/common.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
-  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const AR = n => String(n ?? '').replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 
 let TAB = 'students', ROWS = [];
 

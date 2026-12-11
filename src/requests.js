@@ -1,12 +1,11 @@
 import express from 'express';
-import { q, tx, logEvent } from './db.js';
+import { q, tx } from './db.js';
 import { requireStaff } from './auth.js';
+import { bad, fail, refuse, idParams, linkGuardian, toId } from './rules.js';
 
 export const requests = express.Router();
 requests.use(requireStaff('admin'));
-
-const bad = (res, m) => res.status(400).json({ error: m });
-const fail = (res, e) => { console.error(e); res.status(500).json({ error: 'server_error' }); };
+idParams(requests, 'id');
 
 /*
  * A parent can create an account for themselves, but it is linked to no child
@@ -62,8 +61,8 @@ requests.post('/:id/approve', async (req, res) => {
   try {
     const links = (Array.isArray(req.body?.links) ? req.body.links : [])
       .map(l => ({
-        student_id: Number(l?.student_id) || null,
-        relationship: String(l?.relationship || '').trim(),
+        student_id: toId(l?.student_id),
+        relationship: String(l?.relationship || '').trim().slice(0, 40),
         role: l?.role === 'authorized' ? 'authorized' : 'primary'
       }))
       .filter(l => l.student_id && l.relationship);
@@ -80,20 +79,17 @@ requests.post('/:id/approve', async (req, res) => {
       return bad(res, 'bad_student');
 
     await tx(async c => {
-      for (const l of links) {
-        await c.query(
-          `INSERT INTO guardian_students (guardian_id,student_id,relationship,role,status,approved_by,approved_at)
-           VALUES ($1,$2,$3,$4,'active',$5,now())
-           ON CONFLICT (guardian_id,student_id) DO UPDATE
-             SET status='active', relationship=EXCLUDED.relationship, role=EXCLUDED.role,
-                 approved_by=EXCLUDED.approved_by, approved_at=now(), revoked_at=NULL`,
-          [gid, l.student_id, l.relationship, l.role, req.user.staff_id]);
-        await logEvent(c, { student_id: l.student_id, actor_type: 'staff', actor_id: req.user.staff_id,
-          event: 'link_created', detail: { guardian_id: gid, via: 'self_signup' } });
-      }
+      /* lock the request so two admins approving at once cannot both link */
+      const { rows: still } = await c.query(
+        `SELECT 1 FROM registration_requests WHERE id = $1::int AND status = 'pending' FOR UPDATE`,
+        [req.params.id]);
+      if (!still[0]) refuse(409, 'not_pending');
+      for (const l of links)
+        await linkGuardian(c, { guardianId: gid, studentId: l.student_id, relationship: l.relationship,
+          role: l.role, staffId: req.user.staff_id, via: 'self_signup' });
       await c.query(
-        `UPDATE registration_requests SET status='approved', reviewed_by=$2, reviewed_at=now(),
-         reject_reason=NULL WHERE id=$1`, [req.params.id, req.user.staff_id]);
+        `UPDATE registration_requests SET status = 'approved', reviewed_by = $2::int, reviewed_at = now(),
+           reject_reason = NULL WHERE id = $1::int`, [req.params.id, req.user.staff_id]);
     });
     res.json({ ok: true, linked: links.length });
   } catch (e) { fail(res, e); }
@@ -101,7 +97,7 @@ requests.post('/:id/approve', async (req, res) => {
 
 requests.post('/:id/reject', async (req, res) => {
   try {
-    const reason = String(req.body?.reason || '').trim();
+    const reason = String(req.body?.reason || '').trim().slice(0, 500);
     if (reason.length < 3) return bad(res, 'reason_required');
     const { rows } = await q(
       `UPDATE registration_requests SET status='rejected', reject_reason=$2,

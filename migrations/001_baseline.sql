@@ -1,8 +1,12 @@
+-- 001 · baseline
+-- The schema as it stood when migrations were introduced (December 2026).
+-- On a database that already has these tables, the runner records this file
+-- as applied without running it, so seed rows (points, settings) are never
+-- put back after someone has deleted or renamed them.
+
 -- أكاديمية ثمار — نظام الحضور والانصراف
 -- PostgreSQL 16 · timezone Africa/Cairo
--- Safe to re-run: every object is created only if missing.
 
-BEGIN;
 
 -- ---------- enums ----------
 
@@ -286,5 +290,3 @@ INSERT INTO pickup_points (name, kind, note) VALUES
   ('شقة ١',             'parent', 'تجمع طلاب انصراف أولياء الأمور'),
   ('شقة ٢',             'parent', 'تجمع طلاب انصراف أولياء الأمور')
 ON CONFLICT (name) DO NOTHING;
-
-COMMIT;

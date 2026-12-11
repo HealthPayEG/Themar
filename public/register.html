@@ -78,10 +78,9 @@ footer .s{color:var(--slate);font-weight:500}
 
 <footer><div class="s">صدقة جارية، نسألكم الدعاء</div><div>أكاديمية ثمار</div></footer>
 
+<script src="/common.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
-  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TOKEN = decodeURIComponent(location.pathname.split('/r/')[1] || '');
 
 const BAD = {

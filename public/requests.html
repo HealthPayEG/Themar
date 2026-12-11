@@ -87,9 +87,9 @@ footer .s{color:var(--slate);font-weight:500}
 
 <footer><div class="s">صدقة جارية، نسألكم الدعاء</div><div>أكاديمية ثمار</div></footer>
 
+<script src="/common.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const AR = n => String(n ?? '').replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 let TAB = 'pending', CANDIDATES = {}, CLASSMAP = {}, ROWS = [];
 
 async function api(path, opts = {}) {
@@ -249,7 +249,6 @@ async function drop(id) {
   catch (e) { say(e.message); }
 }
 
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dayTime = t => t ? new Date(t).toLocaleString('ar-EG', { day:'numeric', month:'short', hour:'numeric', minute:'2-digit' }) : '';
 
 fetch('/api/me').then(r => r.ok ? r.json() : null).then(async m => {

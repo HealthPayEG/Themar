@@ -12,21 +12,12 @@
  * The password is typed in, not passed as an argument, so it never
  * lands in shell history or the process list.
  */
-import fs from 'node:fs';
 import readline from 'node:readline';
 import bcrypt from 'bcryptjs';
 
-/* load /opt/themar/.env when the variables are not already set */
-if (!process.env.DATABASE_URL) {
-  for (const p of ['/opt/themar/.env', new URL('.env', import.meta.url).pathname]) {
-    if (!fs.existsSync(p)) continue;
-    for (const line of fs.readFileSync(p, 'utf8').split('\n')) {
-      const m = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)\s*$/);
-      if (m && !process.env[m[1]]) process.env[m[1]] = m[2];
-    }
-    break;
-  }
-}
+import { loadEnv } from './src/env.js';
+
+loadEnv();
 if (!process.env.DATABASE_URL) {
   console.error('DATABASE_URL is not set and /opt/themar/.env was not found');
   process.exit(1);

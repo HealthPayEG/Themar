@@ -86,6 +86,7 @@ footer .s{color:var(--slate);font-weight:500}
 
 <footer><div class="s">صدقة جارية، نسألكم الدعاء</div><div>أكاديمية ثمار</div></footer>
 
+<script src="/common.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 let CLASSES = [], rows = 0;
@@ -167,7 +168,6 @@ document.addEventListener('input', e => {
   }
 });
 
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const arabic = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 
 api('/classes').then(list => {
