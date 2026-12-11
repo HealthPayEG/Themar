@@ -117,9 +117,12 @@ if [[ ! -f /etc/caddy/Caddyfile ]] || [[ "$(cat /etc/caddy/Caddyfile)" != "$NEW_
 fi
 
 # ---------- security updates ----------
+# never fatal: if apt is busy (the updater itself may hold the lock), say so
+# and carry on — the deploy that follows must not be blocked by this
 if ! dpkg -s unattended-upgrades >/dev/null 2>&1; then
   say "Enabling automatic security updates"
-  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq unattended-upgrades >/dev/null
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq unattended-upgrades >/dev/null 2>&1 \
+    || echo "⚠ could not install unattended-upgrades now (apt busy?) — run install.sh again later" >&2
 fi
 printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' \
   > /etc/apt/apt.conf.d/20auto-upgrades
