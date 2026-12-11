@@ -69,6 +69,7 @@ async function startReal({ poolMax }) {
   const adminUrl = process.env.THEMAR_TEST_PG;
   const name = `themar_test_${process.pid}_${Date.now() % 100000}`;
   const admin = new pg.Client({ connectionString: adminUrl });
+  admin.on('error', () => {});
   await admin.connect();
   await admin.query(`CREATE DATABASE ${name}`);
   const u = new URL(adminUrl); u.pathname = '/' + name;
@@ -77,6 +78,9 @@ async function startReal({ poolMax }) {
   await migrate({ connectionString: url, log: m => log.push(m) });
   const { app, base, appLog } = await spawnApp(url, poolMax);
   const pool = new pg.Pool({ connectionString: url, max: 4, options: '-c timezone=Africa/Cairo' });
+  /* dropping the database at the end terminates any connection still closing;
+     on a slower machine that notice can reach an idle client after end() */
+  pool.on('error', () => {});
   const sql = { query: (t, p = []) => pool.query(t, p) };
   async function stop() {
     app.kill('SIGTERM');
