@@ -175,7 +175,7 @@ admin.get('/students', async (req, res) => {
         WHERE s.active
           AND ($1::int IS NULL OR s.class_id = $1)
           AND ($2::int IS NULL OR s.point_id = $2)
-          AND ($3 = '' OR s.full_name ILIKE '%'||$3||'%')
+          AND ($3::text = '' OR s.full_name ILIKE '%' || $3::text || '%')
         GROUP BY s.id, c.code, p.name
         ORDER BY c.code, s.full_name`,
       [toId(req.query.class_id), toId(req.query.point_id), str(req.query.q)]);
@@ -295,7 +295,7 @@ admin.get('/guardians', async (req, res) => {
          LEFT JOIN guardian_students gs ON gs.guardian_id = g.id AND gs.status='active'
          LEFT JOIN students s ON s.id = gs.student_id AND s.active
          LEFT JOIN classes c ON c.id = s.class_id
-        WHERE ($1 = '' OR g.full_name ILIKE '%'||$1||'%' OR g.phone LIKE '%'||$1||'%')
+        WHERE ($1::text = '' OR g.full_name ILIKE '%' || $1::text || '%' OR g.phone LIKE '%' || $1::text || '%')
         GROUP BY g.id ORDER BY g.full_name`, [str(req.query.q)]);
     res.json(rows);
   } catch (e) { fail(res, e); }

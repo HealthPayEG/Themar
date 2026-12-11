@@ -7,7 +7,9 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "mkadmin": "node mkadmin.js"
+    "migrate": "node src/migrate.js",
+    "mkadmin": "node mkadmin.js",
+    "test": "node test/run.mjs"
   },
   "engines": {
     "node": ">=20"

@@ -28,7 +28,8 @@ healthy() {
   return 1
 }
 
-sha="$(git -C "$REPO" rev-parse --short HEAD)"
+# as the repo's owner: git refuses a repo owned by another user ("dubious ownership")
+sha="$(as_app git -C "$REPO" rev-parse --short HEAD)"
 stamp="$(date +%Y%m%d-%H%M%S)"
 new="$RELEASES/$stamp-$sha"
 

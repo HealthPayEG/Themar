@@ -1,0 +1,21 @@
+name: test
+
+# Every push and pull request runs the full suite against a real PostgreSQL
+# (PGlite) and the real server. A red run means: do not deploy.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm test

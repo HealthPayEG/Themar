@@ -51,7 +51,7 @@ requests.get('/candidates', async (req, res) => {
                 WHERE gs.student_id=s.id AND gs.status='active') AS guardians
          FROM students s JOIN classes c ON c.id=s.class_id
         WHERE s.active AND ($1::int IS NULL OR s.class_id=$1)
-        ORDER BY (CASE WHEN $2 <> '' AND s.full_name ILIKE '%'||$2||'%' THEN 0 ELSE 1 END),
+        ORDER BY (CASE WHEN $2::text <> '' AND s.full_name ILIKE '%' || $2::text || '%' THEN 0 ELSE 1 END),
                  s.full_name LIMIT 60`, [classId, name]);
     res.json(rows);
   } catch (e) { fail(res, e); }
