@@ -266,6 +266,10 @@ const ERRORS = {
   bad_reference:'الفصل أو النقطة غير موجودة — حدّث الصفحة',
   conflict:'موجود بالفعل',
   no_rows:'لم يُقرأ أي سطر صالح',
+  bad_stale_minutes:'مدة تنبيه الانتظار: رقم من ١ إلى ١٢٠ دقيقة',
+  bad_token_hours:'صلاحية الرابط: رقم من ١ إلى ٧٢٠ ساعة',
+  bad_geofence_m:'نطاق الموقع: رقم من ٠ إلى ٥٠٠٠ متر',
+  bad_history_days:'مدة حفظ السجل: ٠ أو رقم من ٣٦٥ إلى ٣٦٥٠ يومًا',
   payload_too_large:'الكمية كبيرة جدًا — قسّمها على دفعات أصغر',
   bad_json:'تعذّرت قراءة البيانات — أعد اللصق',
   bad_date:'تاريخ الانتهاء غير صحيح — يجب أن يكون اليوم أو بعده',
@@ -782,6 +786,7 @@ RENDER.guardians = async () => {
           <span dir="ltr">${esc(g.phone)}</span></div>
         ${g.self_registered ? '<span class="chip off">سجّل بنفسه</span>' : ''}
         ${!g.active ? '<span class="chip off">موقوف</span>'
+          : g.locked_until && new Date(g.locked_until) > new Date() ? '<span class="chip bad">مقفل مؤقتًا — أخطأ الرمز</span>'
           : g.registered ? '<span class="chip ok">مُفعّل</span>'
           : '<span class="chip warn">لم يسجّل</span>'}
       </div>
@@ -793,7 +798,9 @@ RENDER.guardians = async () => {
       <div class="row-acts">
         <button class="b sm" onclick="linkDialog(${g.id})">ربط طالب</button>
         <button class="b ghost sm" onclick="editGuardian(${g.id})">تعديل</button>
-        <button class="b ghost sm" onclick="sendLink(${g.id})">رابط التسجيل</button>
+        ${g.registered
+          ? `<button class="b ghost sm" onclick="resetPin(${g.id})">نسي الرمز السري</button>`
+          : `<button class="b ghost sm" onclick="sendLink(${g.id})">رابط التسجيل</button>`}
         <button class="b danger sm" onclick="delGuardian(${g.id})">حذف</button>
       </div></div>`).join('') ||
       '<div class="card empty"><b>لا يوجد أولياء أمور</b><p>أضف واحدًا أو استورد الكشف.</p></div>'}
@@ -999,24 +1006,41 @@ async function saveGuardian(id) {
 }
 
 async function sendLink(gid) {
-  const g = GUARDIANS.find(x => x.id === gid) || {};
   try {
     const r = await api('/admin/guardians/' + gid + '/token', { method:'POST' });
-    const url = location.origin + r.link;
-    const text = `السلام عليكم، هذا رابط تسجيلك في تطبيق استلام الطلاب — أكاديمية ثمار. `
-               + `افتحه واختر رمزًا سريًا من ٤ أرقام (صالح ${AR(r.hours)} ساعة):\n${url}`;
-    const wa = /^01\d{9}$/.test(g.phone || '')
-      ? 'https://wa.me/2' + g.phone + '?text=' + encodeURIComponent(text) : '';
-    openModal(`<h2>رابط التسجيل</h2>
-      <div class="sub">لـ ${esc(g.full_name || '')} — صالح لمرة واحدة خلال ${AR(r.hours)} ساعة.
-        أي رابط سابق له لم يُستخدم أُلغي.</div>
-      <div class="linkbox" id="lnk">${esc(url)}</div>
-      <div class="acts">
-        ${wa ? `<a class="wa" href="${esc(wa)}" target="_blank" rel="noopener">إرسال عبر واتساب</a>` : ''}
-        <button class="b ghost" onclick="copyLink()">نسخ الرابط</button>
-      </div>
-      <div class="acts"><button class="b ghost" onclick="closeModal()">إغلاق</button></div>`);
+    linkPanel(gid, r, 'رابط التسجيل', 'أي رابط سابق له لم يُستخدم أُلغي.');
   } catch (e) { say(e.message); }
+}
+
+async function resetPin(gid) {
+  const g = GUARDIANS.find(x => x.id === gid) || {};
+  if (!await UI.confirm(`سيتوقف رمز ${g.full_name || 'ولي الأمر'} الحالي، ويُسجَّل خروجه من كل الهواتف، `
+                        + 'ثم ترسل له رابطًا جديدًا يختار به رمزًا جديدًا.',
+                        { title:'نسي الرمز السري', ok:'إعادة التعيين', cancel:'رجوع' })) return;
+  try {
+    const r = await api('/admin/guardians/' + gid + '/reset', { method:'POST' });
+    await RENDER.guardians();
+    linkPanel(gid, r, 'رابط رمز جديد', 'الرمز القديم لم يعد يعمل، وخرج من كل الهواتف.');
+  } catch (e) { say(e.message); }
+}
+
+/* show a one-time link with copy and WhatsApp — used for first registration and PIN resets */
+function linkPanel(gid, r, title, note) {
+  const g = GUARDIANS.find(x => x.id === gid) || {};
+  const hours = r.hours || 48;
+  const url = location.origin + r.link;
+  const text = `السلام عليكم، هذا رابط ${title === 'رابط التسجيل' ? 'تسجيلك' : 'اختيار رمز سري جديد'} في تطبيق استلام الطلاب — أكاديمية ثمار. `
+             + `افتحه واختر رمزًا سريًا من ٤ أرقام (صالح ${AR(hours)} ساعة):\n${url}`;
+  const wa = /^01\d{9}$/.test(g.phone || '')
+    ? 'https://wa.me/2' + g.phone + '?text=' + encodeURIComponent(text) : '';
+  openModal(`<h2>${esc(title)}</h2>
+    <div class="sub">لـ ${esc(g.full_name || '')} — صالح لمرة واحدة خلال ${AR(hours)} ساعة. ${esc(note)}</div>
+    <div class="linkbox" id="lnk">${esc(url)}</div>
+    <div class="acts">
+      ${wa ? `<a class="wa" href="${esc(wa)}" target="_blank" rel="noopener">إرسال عبر واتساب</a>` : ''}
+      <button class="b ghost" onclick="copyLink()">نسخ الرابط</button>
+    </div>
+    <div class="acts"><button class="b ghost" onclick="closeModal()">إغلاق</button></div>`);
 }
 function copyLink() {
   const t = $('lnk')?.textContent || '';
@@ -1468,6 +1492,11 @@ RENDER.settings = async () => {
         <input id="set_stale" value="${esc(s.stale_minutes || '8')}" inputmode="numeric">
         <div class="hint">يظهر للمشرفين على الطلب المفتوح أطول من هذه المدة. لا يلغي الطلب.</div>
         <div style="height:10px"></div>
+        <label>مدة حفظ السجل اليومي (أيام)</label>
+        <input id="set_hist" value="${esc(s.history_days ?? '730')}" inputmode="numeric">
+        <div class="hint">الحضور وطلبات الاستلام ومن استلم من. يُحذف ما هو أقدم كل ليلة.
+          ٧٣٠ = عامان دراسيان. الحد الأدنى ٣٦٥، و٠ = الاحتفاظ بكل شيء.</div>
+        <div style="height:10px"></div>
         <label>صلاحية رابط التسجيل (ساعات)</label>
         <input id="set_token" value="${esc(s.token_hours || '48')}">
         <div style="height:14px"></div>
@@ -1499,7 +1528,7 @@ async function saveSettings() {
       geofence_m:$('set_geo').value, day_start:$('set_day').value,
       late_after:$('set_late').value, dismissal_start:$('set_ds').value,
       dismissal_end:$('set_de').value, pickup_deadline:$('set_dl').value,
-      stale_minutes:$('set_stale').value, token_hours:$('set_token').value,
+      stale_minutes:$('set_stale').value, token_hours:$('set_token').value, history_days:$('set_hist').value,
       enforce_window:$('set_win').checked ? '1' : '0',
       allow_self_signup:$('set_self').checked ? '1' : '0' } });
     say('تم الحفظ', true);

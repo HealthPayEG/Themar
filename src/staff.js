@@ -20,7 +20,8 @@ staff.use(requireStaff('admin', 'floor', 'gate'));
  *   cancel a request             —                      all         all
  *   raise a manual request       —                      all         all
  *   move a child for the day     —                      all         all
- *   attendance, lookup           all classes            all         all
+ *   search all students          —                      all         all
+ *   attendance                   all classes            all         all   (school to decide)
  *
  * Handover was previously open to every staff role at every point: the
  * "gate only" rule existed only as a hidden button.
@@ -335,7 +336,8 @@ staff.post('/override', only('gate', 'admin'), async (req, res) => {
 /* ====================== lookup ====================== */
 /* The gate's safety net: who may collect this child, and nobody else. */
 
-staff.get('/lookup', async (req, res) => {
+/* every family's guardians and phone numbers: gate and admin only (school decision, Dec 2026) */
+staff.get('/lookup', only('gate', 'admin'), async (req, res) => {
   try {
     const term = str(req.query.q).slice(0, 80);
     if (term.length < 2) return res.json([]);

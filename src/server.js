@@ -1,7 +1,7 @@
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import { q, tx } from './db.js';
-import { expireStaleRequests } from './rules.js';
+import { expireStaleRequests, pruneHistory, readSettings } from './rules.js';
 import { admin } from './admin.js';
 import { parent } from './parent.js';
 import { staff as staffApi } from './staff.js';
@@ -162,6 +162,17 @@ async function pruneSessions() {
 }
 setTimeout(pruneSessions, 30_000).unref?.();
 setInterval(pruneSessions, 24 * 60 * 60 * 1000).unref?.();
+
+/* daily records past the kept period (history_days, two school years) */
+async function sweepHistory() {
+  try {
+    const n = await tx(async c => pruneHistory(c, (await readSettings(c)).history_days));
+    const total = n ? Object.values(n).reduce((a, b) => a + b, 0) : 0;
+    if (total) console.log('history sweep removed', JSON.stringify(n));
+  } catch (e) { console.error('history sweep failed:', e.message); }
+}
+setTimeout(sweepHistory, 60_000).unref?.();
+setInterval(sweepHistory, 24 * 60 * 60 * 1000).unref?.();
 
 /* close requests left open from earlier days — otherwise one unfinished
    pickup blocks that child for every day after it */

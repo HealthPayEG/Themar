@@ -209,6 +209,8 @@ async function boot() {
   CLASSES = await api('/staff/classes').catch(() => []);
   SEL = POINTS[0] ? POINTS[0].id : null;
   SELCLASS = CLASSES[0] ? CLASSES[0].id : null;
+  /* searching every family is for the gate and admin only */
+  $('m-find').classList.toggle('hide', !(info.role === 'gate' || info.role === 'admin'));
   show('app');
   mode(defaultMode());
 }

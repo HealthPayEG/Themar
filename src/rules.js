@@ -201,3 +201,27 @@ export async function readSettings(c) {
   const { rows } = await c.query('SELECT key, value FROM settings');
   return Object.fromEntries(rows.map(r => [r.key, r.value]));
 }
+
+/* ---------- retention ---------- */
+
+/* Daily records older than the kept period are deleted, oldest first. The
+   people and their links are not touched — only what happened on each day.
+   Keeping at least a year is enforced here, so a typo in settings cannot
+   wipe the current year. */
+export const HISTORY_MIN_DAYS = 365;
+export async function pruneHistory(c, days) {
+  const d = Number(days);
+  if (!Number.isInteger(d) || d <= 0) return null;            /* 0 / empty: keep everything */
+  const keep = Math.max(d, HISTORY_MIN_DAYS);
+  const cutoff = `${TODAY} - $1::int`;
+  const out = {};
+  for (const [name, sql] of [
+    ['departures',      `DELETE FROM departures      WHERE day < ${cutoff}`],
+    ['pickup_requests', `DELETE FROM pickup_requests WHERE day < ${cutoff}`],   /* their children rows cascade */
+    ['attendance',      `DELETE FROM attendance      WHERE day < ${cutoff}`],
+    ['point_overrides', `DELETE FROM point_overrides WHERE day < ${cutoff}`],
+    ['events',          `DELETE FROM events          WHERE day < ${cutoff}`],
+    ['tokens',          `DELETE FROM registration_tokens WHERE expires_at < now() - make_interval(days => $1::int)`]
+  ]) out[name] = (await c.query(sql, [keep])).rowCount;
+  return out;
+}

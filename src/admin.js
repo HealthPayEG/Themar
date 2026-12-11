@@ -2,7 +2,7 @@ import express from 'express';
 import bcrypt from 'bcryptjs';
 import { q, tx, logEvent, getSettings } from './db.js';
 import { requireStaff, newToken, hashToken } from './auth.js';
-import { TODAY, str, int, toId, normPhone, bad, fail, idParams, linkGuardian, readSettings,
+import { TODAY, str, int, toId, normPhone, bad, fail, idParams, linkGuardian, readSettings, refuse,
          isoDay, cairoToday } from './rules.js';
 
 export const admin = express.Router();
@@ -342,16 +342,20 @@ admin.patch('/guardians/:id', async (req, res) => {
 /* reset a forgotten PIN: clears it and issues a fresh registration link */
 admin.post('/guardians/:id/reset', async (req, res) => {
   try {
+    /* forgotten PIN or a lost phone: the old PIN stops working, every phone
+       signed in as this guardian is signed out, and a fresh one-time link
+       lets them choose a new PIN */
     const out = await tx(async c => {
-      await c.query(
+      const { rowCount } = await c.query(
         `UPDATE guardians SET pin_hash = NULL, failed_pins = 0, locked_until = NULL WHERE id = $1::int`,
         [req.params.id]);
+      if (!rowCount) refuse(404, 'not_found');
       await c.query(
         `UPDATE sessions SET revoked_at = now() WHERE guardian_id = $1::int AND revoked_at IS NULL`,
         [req.params.id]);
       return issueToken(c, Number(req.params.id), req.user.staff_id);
     });
-    res.json({ ok: true, link: out.link });
+    res.json({ ok: true, link: out.link, hours: out.hours });
   } catch (e) { fail(res, e); }
 });
 
@@ -551,8 +555,16 @@ admin.delete('/staff/:id', async (req, res) => {
 const SETTING_KEYS = new Set([
   'school_name', 'school_lat', 'school_lng', 'geofence_m', 'day_start', 'late_after',
   'dismissal_start', 'dismissal_end', 'pickup_deadline', 'stale_minutes', 'token_hours',
-  'enforce_window', 'allow_self_signup'
+  'enforce_window', 'allow_self_signup', 'history_days'
 ]);
+
+/* numbers that would break something if saved as text or nonsense */
+const SETTING_RULES = {
+  stale_minutes: v => Number.isInteger(v) && v >= 1 && v <= 120,
+  token_hours:   v => Number.isInteger(v) && v >= 1 && v <= 720,
+  geofence_m:    v => Number.isInteger(v) && v >= 0 && v <= 5000,
+  history_days:  v => Number.isInteger(v) && (v === 0 || (v >= 365 && v <= 3650))
+};
 
 admin.get('/settings', async (req, res) => {
   try { res.json(await getSettings()); } catch (e) { fail(res, e); }
@@ -562,6 +574,9 @@ admin.put('/settings', async (req, res) => {
   try {
     const entries = Object.entries(req.body || {}).filter(([k]) => SETTING_KEYS.has(k));
     if (!entries.length) return bad(res, 'nothing_to_save');
+    for (const [k, v] of entries)
+      if (SETTING_RULES[k] && !SETTING_RULES[k](Number(String(v).trim())))
+        return bad(res, 'bad_' + k);
     await tx(async c => {
       for (const [k, v] of entries)
         await c.query(
