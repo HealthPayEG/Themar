@@ -531,8 +531,7 @@ RENDER.classes = async () => {
         <div><label>رمز الفصل</label><input id="c_code" placeholder="4B"></div>
         <div><label>المرحلة</label><input id="c_grade" placeholder="الرابع الابتدائي"></div>
         <div><label>الدور</label><select id="c_floor">
-          <option value="0">الأرضي</option><option value="1">الأول</option>
-          <option value="2">الثاني</option><option value="3">الثالث</option></select></div>
+          ${floorOpts()}</select></div>
         <div><button class="b" onclick="addClass()">إضافة فصل</button></div>
       </div>
     </div>
@@ -542,7 +541,7 @@ RENDER.classes = async () => {
       <tbody>${CLASSES.map(c => `<tr>
         <td><b>${esc(c.code)}</b></td>
         <td>${esc(c.grade || '—')}</td>
-        <td>${c.floor === 0 ? 'الأرضي' : AR(c.floor)}</td>
+        <td>${floorName(c.floor)}</td>
         <td>${AR(c.students)}</td>
         <td>${Number(c.no_point) ? `<span class="chip warn">${AR(c.no_point)}</span>`
                                  : '<span class="chip ok">—</span>'}</td>
@@ -846,8 +845,14 @@ function linkChip(k) {
 let LINK = null;   /* { gid, sid, from } while a link panel is open */
 
 const kindName = k => k === 'bus' ? 'باصات' : k === 'parent' ? 'انصراف أولياء الأمور' : 'أخرى';
-const floorOpts = sel => [0, 1, 2, 3, 4].map(f =>
-  `<option value="${f}" ${f === sel ? 'selected' : ''}>${f === 0 ? 'الأرضي' : 'الدور ' + AR(f)}</option>`).join('');
+/* the building's floors — one list for adding, editing and showing a class */
+const FLOORS = ['الأرضي', 'الأول', 'الثاني', 'الثالث'];
+const floorName = f => FLOORS[f] ?? 'الدور ' + AR(f);
+const floorOpts = (sel = 0) => {
+  const list = FLOORS.map((_, f) => f);
+  if (Number.isInteger(sel) && !list.includes(sel)) list.push(sel);   /* keep an old value visible */
+  return list.map(f => `<option value="${f}" ${f === sel ? 'selected' : ''}>${floorName(f)}</option>`).join('');
+};
 const sel = (cur, pairs) => pairs.map(([v, t]) =>
   `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${t}</option>`).join('');
 const field = (label, html) => `<div class="field"><label>${label}</label>${html}</div>`;
