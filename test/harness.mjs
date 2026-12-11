@@ -13,6 +13,7 @@ import { spawn } from 'node:child_process';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import pg from 'pg';
 import { migrate } from '../src/migrate.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -22,7 +23,14 @@ const freePort = () => new Promise((ok, no) => {
   s.on('error', no);
 });
 
-export async function start({ legacySql } = {}) {
+/*
+ * realPg: a suite about contention needs a server that runs transactions in
+ * parallel, which PGlite does not. With THEMAR_TEST_PG set to a superuser URL
+ * (CI provides one), the suite gets its own fresh database on that server and
+ * the app gets a production-sized pool. Without it, run.mjs skips the suite.
+ */
+export async function start({ legacySql, realPg = false, poolMax = 1 } = {}) {
+  if (realPg) return startReal({ poolMax });
   const db = await PGlite.create();
   if (legacySql) await db.exec(legacySql);
   const pgPort = await freePort();
@@ -40,28 +48,67 @@ export async function start({ legacySql } = {}) {
   const log = [];
   await migrate({ connectionString: url, log: m => log.push(m) });
 
-  const port = await freePort();
-  const app = spawn(process.execPath, ['src/server.js'], {
-    cwd: ROOT,
-    env: { ...process.env, DATABASE_URL: url, PORT: String(port), PG_POOL_MAX: '1', TZ: 'Africa/Cairo' },
-    stdio: ['ignore', 'pipe', 'pipe']
-  });
-  let appLog = '';
-  app.stdout.on('data', d => (appLog += d));
-  app.stderr.on('data', d => (appLog += d));
-
-  const base = `http://127.0.0.1:${port}`;
-  for (let i = 0; ; i++) {
-    try { if ((await fetch(base + '/health')).ok) break; } catch {}
-    if (i > 100) throw new Error('server did not start:\n' + appLog);
-    await new Promise(r => setTimeout(r, 100));
-  }
+  const { app, base, appLog } = await spawnApp(url, poolMax);
 
   /* direct database access for the test's own setup and assertions; only
      ever used between requests, never while the app holds a transaction */
   const sql = { query: (t, p = []) => db.query(t, p) };
+  const actor = actorFor(base);
 
-  function actor(headers = {}) {
+  async function stop() {
+    app.kill('SIGTERM');
+    await new Promise(r => app.once('exit', r));
+    await socket.stop();
+    await db.close();
+  }
+
+  return { base, sql, actor, stop, migrationLog: log, appLog };
+}
+
+async function startReal({ poolMax }) {
+  const adminUrl = process.env.THEMAR_TEST_PG;
+  const name = `themar_test_${process.pid}_${Date.now() % 100000}`;
+  const admin = new pg.Client({ connectionString: adminUrl });
+  await admin.connect();
+  await admin.query(`CREATE DATABASE ${name}`);
+  const u = new URL(adminUrl); u.pathname = '/' + name;
+  const url = u.toString();
+  const log = [];
+  await migrate({ connectionString: url, log: m => log.push(m) });
+  const { app, base, appLog } = await spawnApp(url, poolMax);
+  const pool = new pg.Pool({ connectionString: url, max: 4, options: '-c timezone=Africa/Cairo' });
+  const sql = { query: (t, p = []) => pool.query(t, p) };
+  async function stop() {
+    app.kill('SIGTERM');
+    await new Promise(r => app.once('exit', r));
+    await pool.end();
+    await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+    await admin.end();
+  }
+  return { base, sql, actor: actorFor(base), stop, migrationLog: log, appLog };
+}
+
+async function spawnApp(url, poolMax) {
+  const port = await freePort();
+  const app = spawn(process.execPath, ['src/server.js'], {
+    cwd: ROOT,
+    env: { ...process.env, DATABASE_URL: url, PORT: String(port), PG_POOL_MAX: String(poolMax), TZ: 'Africa/Cairo' },
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  let log = '';
+  app.stdout.on('data', d => (log += d));
+  app.stderr.on('data', d => (log += d));
+  const base = `http://127.0.0.1:${port}`;
+  for (let i = 0; ; i++) {
+    try { if ((await fetch(base + '/health')).ok) break; } catch {}
+    if (i > 100) throw new Error('server did not start:\n' + log);
+    await new Promise(r => setTimeout(r, 100));
+  }
+  return { app, base, appLog: () => log };
+}
+
+function actorFor(base) {
+  return function actor(headers = {}) {
     let jar = '';
     return async (p, { method = 'GET', body, raw } = {}) => {
       const r = await fetch(base + p, {
@@ -76,14 +123,5 @@ export async function start({ legacySql } = {}) {
       try { data = await r.json(); } catch {}
       return { status: r.status, data, headers: r.headers };
     };
-  }
-
-  async function stop() {
-    app.kill('SIGTERM');
-    await new Promise(r => app.once('exit', r));
-    await socket.stop();
-    await db.close();
-  }
-
-  return { base, sql, actor, stop, migrationLog: log, appLog: () => appLog };
+  };
 }

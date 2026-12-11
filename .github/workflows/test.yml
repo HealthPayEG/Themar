@@ -1,7 +1,9 @@
 name: test
 
-# Every push and pull request runs the full suite against a real PostgreSQL
-# (PGlite) and the real server. A red run means: do not deploy.
+# Every push and pull request runs the full suite: most suites against PGlite
+# (PostgreSQL in WebAssembly) with a one-connection pool to surface deadlocks,
+# the concurrency suite against a real PostgreSQL 16 with the production pool.
+# A red run means: do not deploy.
 on:
   push:
     branches: [main]
@@ -11,6 +13,17 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      THEMAR_TEST_PG: postgres://postgres:postgres@127.0.0.1:5432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

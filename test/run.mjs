@@ -19,6 +19,10 @@ for (const file of suites) {
   const mod = await import(pathToFileURL(path.join(HERE, 'suites', file)).href);
   const needsServer = mod.server !== false;
   console.log(`\n━━ ${file.replace('.mjs', '')} ━━`);
+  if (mod.setup?.realPg && !process.env.THEMAR_TEST_PG) {
+    console.log('  skipped — needs a real PostgreSQL server (set THEMAR_TEST_PG; CI does)');
+    continue;
+  }
   const env = needsServer ? await start(mod.setup || {}) : {};
   const ok = (cond, label, extra = '') => {
     if (cond) { pass++; console.log(`  ok   ${label}`); }
