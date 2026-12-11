@@ -90,4 +90,6 @@ export default async function ({ sql, actor, ok, head }) {
   head('the review page lives inside the admin page');
   const red = await A('/requests');
   ok(red.status === 302 && red.headers.get('location') === '/admin#requests', '/requests redirects to the admin section');
+  const imp = await A('/import');
+  ok(imp.status === 302 && imp.headers.get('location') === '/admin#import', '/import redirects to the admin section');
 }

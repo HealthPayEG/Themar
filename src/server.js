@@ -108,8 +108,9 @@ app.use('/api/parent', parent);
 app.use('/api/staff', staffApi);
 app.use('/api/requests', requests);
 
-/* the review page now lives inside the admin page */
+/* the review and import pages now live inside the admin page */
 app.get(['/requests', '/requests.html'], (req, res) => res.redirect(302, '/admin#requests'));
+app.get(['/import', '/import.html'], (req, res) => res.redirect(302, '/admin#import'));
 
 /* registration links: /r/<token> — the page reads the token from the URL itself */
 app.get('/r/:token', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'register.html')));

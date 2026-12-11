@@ -168,6 +168,9 @@ footer .s{color:var(--slate);font-weight:500}
 .note{background:var(--marigold-soft);color:#7A5400;font-size:13px;line-height:1.7;padding:10px 12px;border-radius:9px}
 
 /* ---------- registration review ---------- */
+.sample{background:var(--canvas);border-radius:9px;padding:12px 14px;font-size:13.5px;
+ line-height:1.9;margin-bottom:12px;color:var(--slate)}
+textarea.bulk{min-height:200px;font-size:15px;line-height:1.8}
 .rq-tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
 .rq-tabs button{border:1px solid var(--line);background:var(--paper);font-family:inherit;font-size:14px;
  padding:9px 16px;border-radius:10px;cursor:pointer;color:var(--slate);font-weight:500}
@@ -262,6 +265,9 @@ const ERRORS = {
   relationship_required:'اختر صلة القرابة',
   bad_reference:'الفصل أو النقطة غير موجودة — حدّث الصفحة',
   conflict:'موجود بالفعل',
+  no_rows:'لم يُقرأ أي سطر صالح',
+  payload_too_large:'الكمية كبيرة جدًا — قسّمها على دفعات أصغر',
+  bad_json:'تعذّرت قراءة البيانات — أعد اللصق',
   bad_date:'تاريخ الانتهاء غير صحيح — يجب أن يكون اليوم أو بعده',
   not_found:'لم يُعثر عليه — حدّث الصفحة',
   links_required:'اربط كل طفل بطالب واختر صلة القرابة',
@@ -337,6 +343,8 @@ const TABS = [
     sub:'كل طالب له فصل ونقطة انتظار' },
   { id:'guardians', icon:'☏', label:'أولياء الأمور',   title:'أولياء الأمور',
     sub:'ربط كل ولي أمر أو مفوّض بالطلاب وإرسال رابط التسجيل' },
+  { id:'import',    icon:'⇪', label:'الاستيراد',       title:'الاستيراد',
+    sub:'إدخال الطلاب أو أولياء الأمور دفعة واحدة من الإكسل' },
   { id:'staff',     icon:'✦', label:'المشرفون',        title:'المشرفون',
     sub:'حسابات الموظفين والنقاط التي يشرفون عليها' },
   { id:'settings',  icon:'⚙', label:'الإعدادات',       title:'الإعدادات',
@@ -361,6 +369,7 @@ function drawNav() {
 function tab(name) {
   closeMenu();
   TAB = name;
+  try { history.replaceState(null, '', '#' + name); } catch (e) {}
   clearInterval(TIMER); TIMER = null;
   const t = TABS.find(x => x.id === name);
   $('ptitle').textContent = t.title;
@@ -605,7 +614,7 @@ RENDER.students = async () => {
         <div><label>نقطة الانتظار</label><select id="s_point">${pointOpts()}</select></div>
         <div><button class="b" onclick="addStudent()">إضافة طالب</button></div>
       </div>
-      <div class="hint">لإضافة عدد كبير دفعة واحدة استخدم <a href="/import">صفحة الاستيراد</a>.</div>
+      <div class="hint">لإضافة عدد كبير دفعة واحدة استخدم <a href="#import" onclick="tab('import');return false">الاستيراد</a>.</div>
     </div>
 
     <div class="card">
@@ -1157,6 +1166,98 @@ async function rqDrop(id) {
   catch (e) { say(e.message); }
 }
 
+/* ---------- import ---------- */
+/* Paste from Excel, review, then save. Nothing is written until «تأكيد الحفظ». */
+let IM_TAB = 'students', IM_ROWS = [];
+const IM_WHY = {
+  duplicate:'مسجل بالفعل', no_class:'لم يُذكر الفصل',
+  no_point:'نقطة غير معروفة — سيُحفظ بلا نقطة', new_class:'فصل جديد — سيُنشأ',
+  bad_phone:'رقم غير صحيح'
+};
+
+RENDER.import = async () => {
+  const st = IM_TAB === 'students';
+  $('view').innerHTML = `
+    <div class="rq-tabs">
+      <button class="${st ? 'on' : ''}" onclick="imTab('students')">الطلاب</button>
+      <button class="${st ? '' : 'on'}" onclick="imTab('guardians')">أولياء الأمور</button>
+    </div>
+    <div class="card">
+      <p class="muted" style="line-height:1.8;margin-bottom:12px">الصق البيانات من الإكسل أو اكتبها سطرًا لكل
+        ${st ? 'طالب' : 'ولي أمر'}. ستُعرض مراجعة قبل الحفظ، ولن يُحفظ شيء حتى تضغط «تأكيد الحفظ».</p>
+      <div class="sample">${st
+        ? 'الاسم، الفصل، نقطة الانتظار (اختيارية):<br>يوسف أحمد محمد، G4-عمر بن الخطاب، نقطة تجمع ١<br>سارة خالد إبراهيم، Kg1-انس بن مالك'
+        : 'الاسم، رقم الهاتف:<br>أحمد محمد علي، 01012345678<br>منى سعيد، 01122223344'}</div>
+      <textarea class="bulk" id="im_data" placeholder="الصق البيانات هنا"></textarea>
+      <div class="hint">${st
+        ? 'الفاصلة أو علامة الجدولة تفصل بين الحقول. الفصل غير الموجود يُنشأ بعد موافقتك. نقطة الانتظار اختيارية ويجب أن تطابق اسمًا موجودًا. الطالب المسجل بنفس الاسم والفصل يُتجاهل.'
+        : 'بعد الاستيراد اربط كل ولي أمر بأبنائه من «أولياء الأمور»، ثم أرسل له رابط التسجيل.'}</div>
+      <div class="row-acts" style="margin-top:14px">
+        <button class="b" onclick="imPreview()">مراجعة</button>
+        <button class="b ghost" onclick="imClear()">مسح</button>
+      </div>
+    </div>
+    <div id="im_out"></div>`;
+};
+
+function imTab(t) { IM_TAB = t; IM_ROWS = []; RENDER.import(); }
+function imClear() { $('im_data').value = ''; $('im_out').innerHTML = ''; }
+
+function imParse() {
+  return $('im_data').value.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+    const p = l.split(/[،,\t;]+/).map(x => x.trim()).filter(Boolean);
+    return IM_TAB === 'students'
+      ? { name: p[0] || '', class_code: p[1] || '', point: p[2] || '' }
+      : { name: p[0] || '', phone: p[1] || '' };
+  }).filter(r => r.name);
+}
+
+async function imPreview() {
+  const rows = imParse();
+  if (!rows.length) return say('no_rows');
+  const st = IM_TAB === 'students';
+  try {
+    const d = await api(`/admin/${IM_TAB}/import`, { method:'POST', body:{ rows, commit:false } });
+    IM_ROWS = rows;
+    const p = d.preview;
+    const okCount = p.filter(r => r.ok || r.why === 'new_class').length;
+    $('im_out').innerHTML = `
+      <div class="card">
+        <h2>مراجعة — ${AR(okCount)} من ${AR(p.length)} جاهز للحفظ</h2>
+        ${d.new_classes && d.new_classes.length
+          ? `<div class="note" style="margin-bottom:12px">سيتم إنشاء الفصول: ${d.new_classes.map(esc).join('، ')}</div>` : ''}
+        <table><thead><tr><th>#</th><th>الاسم</th><th>الحالة</th><th>${st ? 'الفصل' : 'الهاتف'}</th>
+          ${st ? '<th>نقطة الانتظار</th>' : ''}</tr></thead><tbody>
+        ${p.map((r, i) => `<tr>
+          <td>${AR(i + 1)}</td><td>${esc(r.name)}</td>
+          <td>${r.ok ? '<span class="chip ok">جاهز</span>'
+               : r.why === 'new_class' ? '<span class="chip warn">فصل جديد</span>'
+               : `<span class="chip bad">${esc(IM_WHY[r.why] || 'يُتجاهل')}</span>`}</td>
+          <td dir="${st ? 'rtl' : 'ltr'}" style="text-align:right">${esc(r.class_code || r.phone || '—')}</td>
+          ${st ? `<td>${r.point ? (r.bad_point ? `<span class="chip bad">${esc(r.point)} — غير موجودة</span>` : esc(r.point))
+                               : '<span class="chip warn">—</span>'}</td>` : ''}
+        </tr>`).join('')}
+        </tbody></table>
+        <div class="row-acts" style="margin-top:16px">
+          <button class="b go" id="im_commit" onclick="imCommit()">تأكيد الحفظ (${AR(okCount)})</button>
+          <button class="b ghost" onclick="$('im_out').innerHTML=''">إلغاء</button>
+        </div>
+        <div class="hint">الصفوف المرفوضة تُتجاهل ولا توقف الباقي.</div>
+      </div>`;
+  } catch (e) { say(e.message); }
+}
+
+async function imCommit() {
+  const btn = $('im_commit'); btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
+  try {
+    const d = await api(`/admin/${IM_TAB}/import`, { method:'POST', body:{ rows: IM_ROWS, commit:true } });
+    imClear();
+    say(`تم حفظ ${AR(d.added)}`
+        + (d.placed ? ` · ${AR(d.placed)} بنقطة انتظار` : '')
+        + (d.classes_created ? ` · أُنشئ ${AR(d.classes_created)} فصلًا` : ''), true);
+  } catch (e) { say(e.message); btn.disabled = false; btn.textContent = 'تأكيد الحفظ'; }
+}
+
 /* ---------- staff ---------- */
 RENDER.staff = async () => {
   await refs();
@@ -1363,8 +1464,9 @@ RENDER.settings = async () => {
 
       <div class="card">
         <h2>قواعد</h2>
-        <label>مدة اعتبار الطلب متأخرًا (دقائق)</label>
-        <input id="set_stale" value="${esc(s.stale_minutes || '8')}">
+        <label>إظهار تنبيه «ينتظر طويلًا» بعد (دقائق)</label>
+        <input id="set_stale" value="${esc(s.stale_minutes || '8')}" inputmode="numeric">
+        <div class="hint">يظهر للمشرفين على الطلب المفتوح أطول من هذه المدة. لا يلغي الطلب.</div>
         <div style="height:10px"></div>
         <label>صلاحية رابط التسجيل (ساعات)</label>
         <input id="set_token" value="${esc(s.token_hours || '48')}">
