@@ -6,13 +6,13 @@ export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   max: 8,
   idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 5000
+  connectionTimeoutMillis: 5000,
+  /* set at connection start-up rather than with a separate query, which
+     would race the first real query on the same client */
+  options: '-c timezone=Africa/Cairo'
 });
 
 pool.on('error', err => console.error('pg pool error', err));
-
-/* every connection speaks Cairo time, so ::date means the school's day */
-pool.on('connect', c => c.query("SET TIME ZONE 'Africa/Cairo'").catch(() => {}));
 
 export const q = (text, params) => pool.query(text, params);
 

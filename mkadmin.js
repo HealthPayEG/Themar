@@ -47,8 +47,11 @@ if (!/^[a-z0-9_.-]{3,30}$/.test(username)) {
   process.exit(1);
 }
 
+/* an empty argument must give an empty array, not [0] —
+   a supervisor scoped to point 0 would see no queue at all */
 const points = (pointsArg || '')
-  .split(',').map(s => Number(s.trim())).filter(Number.isFinite);
+  .split(',').map(s => Number(s.trim()))
+  .filter(n => Number.isInteger(n) && n > 0);
 
 function askPassword() {
   return new Promise(resolve => {

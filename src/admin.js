@@ -209,13 +209,16 @@ admin.delete('/students/:id', async (req, res) => {
 admin.post('/students/import', async (req, res) => {
   try {
     const rows = (Array.isArray(req.body?.rows) ? req.body.rows : []).slice(0, 2000)
-      .map(r => ({ name: str(r?.name), class_code: str(r?.class_code || r?.class) }))
+      .map(r => ({ name: str(r?.name), class_code: str(r?.class_code || r?.class),
+                   point: str(r?.point) }))
       .filter(r => r.name);
     if (!rows.length) return bad(res, 'no_rows');
     const commit = req.body?.commit === true;
 
     const { rows: cls } = await q('SELECT id, code FROM classes WHERE active');
     const byCode = new Map(cls.map(c => [c.code.toLowerCase(), c.id]));
+    const { rows: pts } = await q('SELECT id, name FROM pickup_points WHERE active');
+    const byPoint = new Map(pts.map(p => [p.name.toLowerCase(), p.id]));
     const { rows: existing } = await q('SELECT full_name, class_id FROM students WHERE active');
     const seen = new Set(existing.map(s => s.full_name + '|' + s.class_id));
 
@@ -225,15 +228,20 @@ admin.post('/students/import', async (req, res) => {
       if (!r.class_code) { out.push({ ...r, ok: false, why: 'no_class' }); continue; }
       const id = byCode.get(r.class_code.toLowerCase());
       if (!id) newClasses.add(r.class_code);
+      /* an unknown point name is not a reason to drop the student —
+         they import without one and show as «غير محددة» for fixing later */
+      const pid = r.point ? byPoint.get(r.point.toLowerCase()) : undefined;
+      const badPoint = r.point && !pid;
       const dup = id && seen.has(r.name + '|' + id);
-      out.push({ ...r, ok: !dup, why: dup ? 'duplicate' : (id ? null : 'new_class') });
+      out.push({ ...r, point_id: pid || null, bad_point: !!badPoint,
+                 ok: !dup, why: dup ? 'duplicate' : (id ? (badPoint ? 'no_point' : null) : 'new_class') });
     }
 
     if (!commit)
       return res.json({ preview: out, new_classes: [...newClasses],
                         ready: out.filter(r => r.ok).length });
 
-    let added = 0;
+    let added = 0, placed = 0;
     await tx(async c => {
       for (const code of newClasses) {
         const { rows: [n] } = await c.query(
@@ -246,12 +254,14 @@ admin.post('/students/import', async (req, res) => {
         const id = byCode.get(r.class_code.toLowerCase());
         if (!id) continue;
         if (seen.has(r.name + '|' + id)) continue;
-        await c.query('INSERT INTO students (full_name, class_id) VALUES ($1,$2)', [r.name, id]);
+        await c.query('INSERT INTO students (full_name, class_id, point_id) VALUES ($1,$2,$3)',
+          [r.name, id, r.point_id || null]);
         seen.add(r.name + '|' + id);
         added++;
+        if (r.point_id) placed++;
       }
     });
-    res.json({ ok: true, added, classes_created: newClasses.size });
+    res.json({ ok: true, added, placed, classes_created: newClasses.size });
   } catch (e) { fail(res, e); }
 });
 

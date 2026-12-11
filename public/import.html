@@ -99,6 +99,7 @@ let TAB = 'students', ROWS = [];
 const WHY = {
   duplicate:'مسجل بالفعل',
   no_class:'لم يُذكر الفصل',
+  no_point:'نقطة غير معروفة — سيُحفظ بلا نقطة',
   new_class:'فصل جديد — سيُنشأ',
   bad_phone:'رقم غير صحيح'
 };
@@ -124,10 +125,11 @@ function setTab(t) {
   $('data').value = '';
   if (t === 'students') {
     $('cardTitle').textContent = 'الطلاب';
-    $('sample').innerHTML = 'الاسم، الفصل — سطر لكل طالب:<br><br>' +
-      'يوسف أحمد محمد، 4B<br>عمر أحمد محمد، 2A<br>سارة خالد إبراهيم، 1C';
-    $('hint').textContent = 'الفاصلة أو علامة الجدولة تفصل بين الاسم والفصل. ' +
-      'أي فصل غير موجود سيُنشأ تلقائيًا بعد موافقتك.';
+    $('sample').innerHTML = 'الاسم، الفصل، نقطة الانتظار (اختيارية) — سطر لكل طالب:<br><br>' +
+      'يوسف أحمد محمد، 4B، شقة ١<br>عمر أحمد محمد، 2A، الجاردن — الباصات<br>' +
+      'سارة خالد إبراهيم، 1C';
+    $('hint').textContent = 'الفاصلة أو علامة الجدولة تفصل بين الحقول. أي فصل غير موجود ' +
+      'سيُنشأ تلقائيًا بعد موافقتك. نقطة الانتظار اختيارية ويجب أن تطابق اسمًا موجودًا.';
   } else {
     $('cardTitle').textContent = 'أولياء الأمور';
     $('sample').innerHTML = 'الاسم، رقم الهاتف — سطر لكل ولي أمر:<br><br>' +
@@ -143,7 +145,7 @@ function parse() {
     .map(l => {
       const parts = l.split(/[،,\t;]+/).map(x => x.trim()).filter(Boolean);
       return TAB === 'students'
-        ? { name: parts[0] || '', class_code: parts[1] || '' }
+        ? { name: parts[0] || '', class_code: parts[1] || '', point: parts[2] || '' }
         : { name: parts[0] || '', phone: parts[1] || '' };
     })
     .filter(r => r.name);
@@ -164,12 +166,18 @@ async function preview() {
           ? `<div class="msg ok" style="display:block">سيتم إنشاء الفصول:
              ${d.new_classes.map(esc).join('، ')}</div>` : ''}
         <table><thead><tr><th>#</th><th>الاسم</th>
-          <th>${TAB === 'students' ? 'الفصل' : 'الهاتف'}</th><th>الحالة</th></tr></thead><tbody>
+          <th>${TAB === 'students' ? 'الفصل' : 'الهاتف'}</th>
+          ${TAB === 'students' ? '<th>نقطة الانتظار</th>' : ''}
+          <th>الحالة</th></tr></thead><tbody>
         ${p.map((r, i) => `<tr>
           <td>${AR(i + 1)}</td>
           <td>${esc(r.name)}</td>
           <td dir="${TAB === 'students' ? 'rtl' : 'ltr'}" style="text-align:right">
             ${esc(r.class_code || r.phone || '—')}</td>
+          ${TAB === 'students' ? `<td>${r.point
+              ? (r.bad_point ? `<span class="chip bad">${esc(r.point)} — غير موجودة</span>`
+                             : esc(r.point))
+              : '<span class="chip warn">—</span>'}</td>` : ''}
           <td>${r.ok ? '<span class="chip ok">جاهز</span>'
                : r.why === 'new_class' ? '<span class="chip warn">فصل جديد</span>'
                : `<span class="chip bad">${esc(WHY[r.why] || 'يُتجاهل')}</span>`}</td>
@@ -190,7 +198,9 @@ async function commit() {
     const d = await api(`/${TAB}/import`, { rows:ROWS, commit:true });
     $('out').innerHTML = '';
     $('data').value = '';
-    say(`تم حفظ ${AR(d.added)}${d.classes_created ? ` وإنشاء ${AR(d.classes_created)} فصلًا` : ''}`, true);
+    say(`تم حفظ ${AR(d.added)}`
+        + (d.placed ? ` · ${AR(d.placed)} بنقطة انتظار` : '')
+        + (d.classes_created ? ` · أُنشئ ${AR(d.classes_created)} فصلًا` : ''), true);
   } catch (e) { say(e.message); btn.disabled = false; btn.textContent = 'تأكيد الحفظ'; }
 }
 
