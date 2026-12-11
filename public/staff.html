@@ -160,6 +160,7 @@ async function api(path, opts = {}) {
 }
 
 let ME = null, MODE = 'out', POINTS = [], SEL = null, CLASSES = [], SELCLASS = null, TIMER = null;
+let FOUND = [];   /* last lookup results; handlers read names from here */
 
 function show(which) {
   $('login').style.display = which === 'login' ? 'grid' : 'none';
@@ -210,6 +211,9 @@ async function boot() {
 function refresh() { render(); }
 
 function render() {
+  /* always disarm first: renderOut re-arms, and without this each tick
+     would leave its own interval running and the polling would double */
+  clearInterval(TIMER); TIMER = null;
   if (MODE === 'find') return renderFind();
   if (MODE === 'att') return renderAtt();
   return renderOut();
@@ -313,7 +317,8 @@ async function renderOut() {
     : `<div class="empty"><div class="i">✓</div><b>لا أحد في الانتظار</b>
        <p>ستظهر الأسماء فور ضغط ولي الأمر «أنا وصلت».</p></div>`;
 
-  TIMER = setInterval(() => { if (MODE === 'out') renderOut(); }, 5000);
+  clearInterval(TIMER);
+  TIMER = setInterval(() => { if (MODE === 'out' && !document.hidden) renderOut(); }, 5000);
 }
 
 async function call(req, st) {
@@ -352,6 +357,7 @@ function doFind() {
     const term = $('fq').value.trim();
     if (term.length < 2) return;
     const rows = await api('/staff/lookup?q=' + encodeURIComponent(term)).catch(() => []);
+    FOUND = rows;
     $('fres').innerHTML = rows.map(s => `
       <div class="item">
         <div class="nm">${esc(s.full_name)}</div>
@@ -363,15 +369,17 @@ function doFind() {
             ? s.guardians.map(g => `${esc(g.name)} — ${esc(g.relationship)}
                 <a href="tel:${esc(g.phone)}" dir="ltr" style="color:var(--ink)">${esc(g.phone)}</a>
                 <button class="chip off" style="border:0;cursor:pointer;font-family:inherit"
-                  onclick="manual(${s.id},${g.guardian_id},'${esc(g.name)}')">طلب استلام</button>`).join('<br>')
+                  onclick="manual(${s.id},${g.guardian_id})">طلب استلام</button>`).join('<br>')
             : '<span class="chip bad">لا يوجد — لا يُسلَّم الطالب لأحد</span>'}
         </div>
       </div>`).join('') || '<div class="empty"><b>لا نتائج</b></div>';
   }, 250);
 }
 
-async function manual(studentId, guardianId, name) {
-  const reason = prompt(`طلب استلام يدوي باسم ${name} — اكتب السبب:`, '');
+async function manual(studentId, guardianId) {
+  const st = FOUND.find(x => x.id === studentId) || {};
+  const g = (st.guardians || []).find(x => x.guardian_id === guardianId) || {};
+  const reason = prompt(`طلب استلام يدوي باسم ${g.name || ''} — اكتب السبب:`, '');
   if (reason === null) return;
   if (reason.trim().length < 3) return say('reason_required');
   try {

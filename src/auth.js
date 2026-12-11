@@ -43,6 +43,15 @@ export function requireStaff(...roles) {
 }
 
 const attempts = new Map();
+
+/* /signup and the login endpoints are public, so the key space is open to
+   anyone. Drop entries nothing has touched for an hour. */
+setInterval(() => {
+  const cutoff = Date.now() - 60 * 60 * 1000;
+  for (const [k, times] of attempts)
+    if (!times.length || times[times.length - 1] < cutoff) attempts.delete(k);
+}, 15 * 60 * 1000).unref?.();
+
 export function throttle(key, max = 5, windowMs = 15 * 60 * 1000) {
   const now = Date.now();
   const a = attempts.get(key)?.filter(t => now - t < windowMs) || [];

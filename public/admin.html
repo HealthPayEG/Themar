@@ -279,6 +279,10 @@ const TABS = [
 
 let TAB = 'board', ME = null, TIMER = null;
 let CLASSES = [], POINTS = [], PENDING = 0;
+/* last rendered lists — handlers look records up by id rather than
+   carrying text through an inline attribute, where entity decoding
+   would let a crafted name break out of the JS string */
+let STUDENTS = [], GUARDIANS = [], STAFF = [];
 
 function drawNav() {
   $('nav').innerHTML = TABS.map(t => `
@@ -390,7 +394,7 @@ RENDER.points = async () => {
         <td class="muted">${esc(p.note || '—')}</td>
         <td>${AR(p.students)}</td>
         <td><div class="row-acts">
-          <button class="b ghost sm" onclick="renamePoint(${p.id},'${esc(p.name)}')">تعديل</button>
+          <button class="b ghost sm" onclick="renamePoint(${p.id})">تعديل</button>
           <button class="b danger sm" onclick="delPoint(${p.id})">حذف</button>
         </div></td></tr>`).join('') ||
         '<tr><td colspan="5" class="empty"><b>لا توجد نقاط انتظار</b><p>أضف أول نقطة من الأعلى.</p></td></tr>'}
@@ -418,7 +422,8 @@ async function addPoint() {
     tab('points');
   } catch (e) { say(e.message); }
 }
-async function renamePoint(id, cur) {
+async function renamePoint(id) {
+  const cur = (POINTS.find(p => p.id === id) || {}).name || '';
   const name = prompt('اسم النقطة:', cur);
   if (!name) return;
   try { await api('/admin/points/' + id, { method:'PATCH', body:{ name } }); tab('points'); }
@@ -465,7 +470,7 @@ RENDER.classes = async () => {
         <td>${Number(c.no_point) ? `<span class="chip warn">${AR(c.no_point)}</span>`
                                  : '<span class="chip ok">—</span>'}</td>
         <td><div class="row-acts">
-          <button class="b ghost sm" onclick="editClass(${c.id},'${esc(c.code)}','${esc(c.grade||'')}')">تعديل</button>
+          <button class="b ghost sm" onclick="editClass(${c.id})">تعديل</button>
           <button class="b danger sm" onclick="delClass(${c.id})">حذف</button>
         </div></td></tr>`).join('') ||
         '<tr><td colspan="6" class="empty"><b>لا توجد فصول</b><p>أضف أول فصل من الأعلى.</p></td></tr>'}
@@ -480,9 +485,10 @@ async function addClass() {
     tab('classes');
   } catch (e) { say(e.message); }
 }
-async function editClass(id, code, grade) {
-  const nc = prompt('رمز الفصل:', code); if (nc === null) return;
-  const ng = prompt('المرحلة:', grade); if (ng === null) return;
+async function editClass(id) {
+  const c = CLASSES.find(x => x.id === id) || {};
+  const nc = prompt('رمز الفصل:', c.code || ''); if (nc === null) return;
+  const ng = prompt('المرحلة:', c.grade || ''); if (ng === null) return;
   try { await api('/admin/classes/' + id, { method:'PATCH', body:{ code:nc, grade:ng } }); tab('classes'); }
   catch (e) { say(e.message); }
 }
@@ -502,6 +508,7 @@ RENDER.students = async () => {
   if (S_FILTER.class_id) qs.set('class_id', S_FILTER.class_id);
   if (S_FILTER.point_id) qs.set('point_id', S_FILTER.point_id);
   const list = await api('/admin/students?' + qs).catch(() => []);
+  STUDENTS = list;
 
   $('view').innerHTML = `
     <div class="card">
@@ -536,7 +543,7 @@ RENDER.students = async () => {
               ? s.guardians.map(g => `${esc(g.name)} <span class="muted">(${esc(g.relationship)})</span>`).join('<br>')
               : '<span class="chip warn">لا يوجد</span>'}</td>
         <td><div class="row-acts">
-          <button class="b ghost sm" onclick='editStudent(${JSON.stringify(s)})'>تعديل</button>
+          <button class="b ghost sm" onclick="editStudent(${s.id})">تعديل</button>
           <button class="b danger sm" onclick="delStudent(${s.id})">حذف</button>
         </div></td></tr>`).join('') ||
         '<tr><td colspan="5" class="empty"><b>لا يوجد طلاب</b><p>أضف طالبًا أو استورد الكشف.</p></td></tr>'}
@@ -558,7 +565,9 @@ async function addStudent() {
     RENDER.students();
   } catch (e) { say(e.message); }
 }
-async function editStudent(s) {
+async function editStudent(id) {
+  const s = STUDENTS.find(x => x.id === id);
+  if (!s) return;
   const name = prompt('اسم الطالب:', s.full_name); if (name === null) return;
   const pts = POINTS.map((p, i) => `${i + 1}) ${p.name}`).join('\n');
   const pick = prompt(`نقطة الانتظار — اكتب الرقم، أو 0 لبلا نقطة:\n${pts}`,
@@ -583,8 +592,8 @@ let G_Q = '';
 RENDER.guardians = async () => {
   await refs();
   const list = await api('/admin/guardians?q=' + encodeURIComponent(G_Q)).catch(() => []);
-  const students = await api('/admin/students').catch(() => []);
-  window._STUDENTS = students;
+  GUARDIANS = list;
+  STUDENTS = await api('/admin/students').catch(() => []);
 
   $('view').innerHTML = `
     <div class="card">
@@ -648,7 +657,7 @@ async function addGuardian() {
 }
 
 function linkDialog(gid) {
-  const list = (window._STUDENTS || []);
+  const list = STUDENTS;
   if (!list.length) return say('أضف الطلاب أولًا');
   const names = list.map((s, i) => `${i + 1}) ${s.full_name} — ${s.class_code}`).join('\n');
   const pick = prompt(`اكتب رقم الطالب:\n${names}`);
@@ -678,7 +687,8 @@ async function sendLink(gid) {
 }
 
 async function delGuardian(id) {
-  if (!confirm('حذف ولي الأمر؟')) return;
+  const g = GUARDIANS.find(x => x.id === id) || {};
+  if (!confirm(`حذف ${g.full_name || 'ولي الأمر'}؟`)) return;
   try { await api('/admin/guardians/' + id, { method:'DELETE' }); RENDER.guardians(); }
   catch (e) { say(e.message); }
 }
@@ -713,6 +723,7 @@ RENDER.requests = async () => {
 RENDER.staff = async () => {
   await refs();
   const list = await api('/admin/staff').catch(() => []);
+  STAFF = list;
   $('view').innerHTML = `
     <div class="card">
       <div class="grid">
@@ -743,7 +754,7 @@ RENDER.staff = async () => {
         <td>${(s.points || []).map(id => esc((POINTS.find(p => p.id === id) || {}).name || '—')).join('، ') || '—'}</td>
         <td>${s.active ? '<span class="chip ok">نشط</span>' : '<span class="chip off">موقوف</span>'}</td>
         <td><div class="row-acts">
-          <button class="b ghost sm" onclick='editStaff(${JSON.stringify(s)})'>تعديل</button>
+          <button class="b ghost sm" onclick="editStaff(${s.id})">تعديل</button>
           <button class="b ghost sm" onclick="resetPass(${s.id})">كلمة مرور</button>
           <button class="b danger sm" onclick="delStaff(${s.id})">حذف</button>
         </div></td></tr>`).join('')}
@@ -760,7 +771,9 @@ async function addStaff() {
     tab('staff');
   } catch (e) { say(e.message); }
 }
-async function editStaff(s) {
+async function editStaff(id) {
+  const s = STAFF.find(x => x.id === id);
+  if (!s) return;
   const name = prompt('الاسم:', s.full_name); if (name === null) return;
   const pts = POINTS.map((p, i) => `${i + 1}) ${p.name}`).join('\n');
   const pick = prompt(`أرقام النقاط مفصولة بفاصلة (مثال: 1,2) أو اتركه فارغًا:\n${pts}`,

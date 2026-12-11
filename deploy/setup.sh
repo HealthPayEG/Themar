@@ -192,6 +192,16 @@ systemctl is-active --quiet themar && echo "✓ deployed" || {
 EOF
 chmod +x /usr/local/bin/themar-deploy
 
+# ---------- nightly backup ----------
+say "Installing the nightly backup"
+install -m 755 "$BASE/repo/deploy/backup.sh" /usr/local/bin/themar-backup
+mkdir -p "$BASE/backups"; chown "$APP_USER:$APP_USER" "$BASE/backups"; chmod 700 "$BASE/backups"
+cat > /etc/cron.d/themar-backup <<'CRON'
+# nightly database dump, kept for 14 days
+17 1 * * * root /usr/local/bin/themar-backup >> /var/log/themar-backup.log 2>&1
+CRON
+chmod 644 /etc/cron.d/themar-backup
+
 # ---------- firewall ----------
 say "Opening the firewall"
 ufw allow OpenSSH >/dev/null 2>&1 || true
@@ -226,5 +236,10 @@ cat <<EOF
    https://$DOMAIN/app       تطبيق أولياء الأمور
 
  Deploy later changes with:  themar-deploy
+ Back up now with:           themar-backup
+
+ A nightly dump runs at 01:17 into /opt/themar/backups and is kept
+ for 14 days. Those copies sit on this same server — copy them off
+ regularly, or losing the droplet loses the data with it.
 ────────────────────────────────────────────────
 EOF

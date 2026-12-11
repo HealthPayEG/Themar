@@ -103,7 +103,12 @@ const WHY = {
   new_class:'فصل جديد — سيُنشأ',
   bad_phone:'رقم غير صحيح'
 };
-const ERRORS = { no_rows:'لم يُقرأ أي سطر صالح' };
+const ERRORS = {
+  no_rows:'لم يُقرأ أي سطر صالح',
+  payload_too_large:'الكمية كبيرة جدًا — قسّمها على دفعات أصغر',
+  bad_json:'تعذّرت قراءة البيانات — أعد اللصق',
+  server_error:'خطأ في الخادم — حاول مرة أخرى'
+};
 const say = (t, ok) => { const m = $('msg'); m.textContent = ERRORS[t] || t;
   m.className = 'msg ' + (ok ? 'ok' : 'err');
   clearTimeout(say._t); say._t = setTimeout(() => m.className = 'msg', 5000);

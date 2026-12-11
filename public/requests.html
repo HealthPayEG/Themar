@@ -90,7 +90,7 @@ footer .s{color:var(--slate);font-weight:500}
 <script>
 const $ = id => document.getElementById(id);
 const AR = n => String(n ?? '').replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
-let TAB = 'pending', CANDIDATES = {}, CLASSMAP = {};
+let TAB = 'pending', CANDIDATES = {}, CLASSMAP = {}, ROWS = [];
 
 async function api(path, opts = {}) {
   const r = await fetch('/api/requests' + path, {
@@ -148,6 +148,7 @@ async function load() {
     CANDIDATES[id] = await api('/candidates?class_id=' + id).catch(() => []);
   }));
 
+  ROWS = rows;
   $('list').innerHTML = rows.map(r => card(r)).join('');
 }
 
@@ -196,7 +197,7 @@ function card(r) {
     <div class="acts">
       <button class="b go" onclick="approve(${r.id}, ${kids.length})">اعتماد وربط الأبناء</button>
       <button class="b danger" onclick="reject(${r.id})">رفض</button>
-      <button class="b ghost" onclick="drop(${r.id},'${esc(r.full_name)}')">حذف الطلب والحساب</button>
+      <button class="b ghost" onclick="drop(${r.id})">حذف الطلب والحساب</button>
       <span class="muted" style="align-self:center">قُدّم ${dayTime(r.created_at)}</span>
     </div></div>`;
 }
@@ -241,8 +242,9 @@ async function reject(id) {
   catch (e) { say(e.message); }
 }
 
-async function drop(id, name) {
-  if (!confirm(`حذف طلب ${name} وحسابه نهائيًا؟\n\nيُستخدم للطلبات غير الجادة فقط.`)) return;
+async function drop(id) {
+  const r = ROWS.find(x => x.id === id) || {};
+  if (!confirm(`حذف طلب ${r.full_name || ''} وحسابه نهائيًا؟\n\nيُستخدم للطلبات غير الجادة فقط.`)) return;
   try { await api('/' + id, { method:'DELETE' }); await load(); say('تم الحذف', true); }
   catch (e) { say(e.message); }
 }

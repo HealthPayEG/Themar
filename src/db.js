@@ -4,7 +4,7 @@ const { Pool } = pg;
 
 export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  max: 8,
+  max: Number(process.env.PG_POOL_MAX) || 8,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 5000,
   /* set at connection start-up rather than with a separate query, which
