@@ -125,3 +125,39 @@ const UI = (() => {
 
   return { open, close, confirm, alert, ask, err, get sheet() { mount(); return sheet; } };
 })();
+
+/*
+ * Actions — how buttons call page code without inline handlers.
+ *
+ *   <button data-click="editStudent" data-args="${s.id}">تعديل</button>
+ *   <input  data-input="drawPicks">     <select data-change="relChanged">
+ *
+ * Each page registers the functions its markup may call:
+ *   UI.actions({ editStudent, drawPicks, relChanged });
+ * Only registered names run, and data-args carries plain values (numbers
+ * become numbers), never code. With no inline handlers and no inline
+ * scripts, the Content-Security-Policy can refuse every script that is not
+ * one of our files — so injected markup cannot run anything.
+ */
+(() => {
+  const ACT = {
+    /* same-site navigation only */
+    go: p => { if (/^\/[\w\-/#?=]*$/.test(String(p))) location.href = p; }
+  };
+  UI.actions = map => Object.assign(ACT, map);
+
+  const args = el => (el.dataset.args ?? '').split(',').filter(a => a !== '')
+    .map(a => (/^-?\d+$/.test(a) ? Number(a) : a));
+
+  function run(kind, e) {
+    const el = e.target.closest?.(`[data-${kind}]`);
+    if (!el || el.disabled) return;
+    const fn = ACT[el.dataset[kind]];
+    if (typeof fn !== 'function') { console.error('no action registered:', el.dataset[kind]); return; }
+    if (kind === 'click' && el.tagName === 'A') e.preventDefault();
+    fn(...args(el));
+  }
+  document.addEventListener('click',  e => run('click', e));
+  document.addEventListener('input',  e => run('input', e));
+  document.addEventListener('change', e => run('change', e));
+})();

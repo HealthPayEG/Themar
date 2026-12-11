@@ -13,21 +13,35 @@ const pages = fs.readdirSync(path.join(ROOT, 'public')).filter(f => f.endsWith('
 const sources = fs.readdirSync(path.join(ROOT, 'src')).filter(f => f.endsWith('.js'));
 
 export default async function ({ ok, head }) {
-  head('pages — the stored-XSS pattern');
-  /* esc() is safe for HTML text, not for a JS string in an inline handler:
-     the browser decodes &#39; before the script runs. Handlers carry ids only. */
+  head('pages — no inline script, strict CSP holds');
+  /* Every page loads common.js and its own file from /js; there is no inline
+     <script> and no on…= attribute anywhere, in the HTML or in markup built
+     by the scripts. That is what lets the CSP say script-src 'self'. */
+  const scripts = fs.readdirSync(path.join(ROOT, 'public', 'js')).filter(f => f.endsWith('.js'));
+  const sourceOf = f => read('public/' + f) + (fs.existsSync(path.join(ROOT, 'public/js', f.replace('.html', '.js')))
+    ? read('public/js/' + f.replace('.html', '.js')) : '');
   for (const f of pages) {
-    const s = read('public/' + f);
-    const bad = [...s.matchAll(/on(?:click|change|input)=["'][^"']*\$\{(?!\s*[\w.]+\.(?:id|request_id|student_id|guardian_id|class_id|length)\s*\})[^}]*\}/g)]
-      .map(m => m[0].slice(0, 70));
-    ok(!bad.length, `${f}: inline handlers pass only numeric ids`, bad.join(' | '));
-    ok(!/^const (esc|AR) =/m.test(s), `${f}: uses the shared esc/AR from common.js`);
-    ok(s.includes('<script src="/common.js"></script>'), `${f}: loads common.js`);
-    /* the browser's own pop-ups show the site address, hold no lists or
-       choices, and cannot be styled — every dialog goes through UI */
-    const native = [...s.matchAll(/(?<![\w.])(prompt|confirm|alert)\(/g)].map(m => m[1]);
+    const html = read('public/' + f), all = sourceOf(f);
+    ok(!/<script(?![^>]*\ssrc=)[^>]*>/i.test(html), `${f}: no inline <script>`);
+    ok(html.includes('<script src="/common.js"></script>'), `${f}: loads common.js`);
+    ok(html.includes(`<script src="/js/${f.replace('.html', '.js')}"></script>`), `${f}: loads its own script file`);
+    const inline = [...all.matchAll(/\son[a-z]+\s*=\s*["'`]/gi)].map(m => m[0].trim());
+    ok(!inline.length, `${f}: no inline event handlers`, inline.slice(0, 5).join(' '));
+    /* data-args are plain values; text from the database never goes in one */
+    const args = [...all.matchAll(/data-args="([^"]*)"/g)].map(m => m[1])
+      .filter(v => v.split(',').some(p => p.includes('${') && !/^\$\{\s*[\w.]+\.(?:id|request_id|student_id|guardian_id|class_id)\s*\}$|^\$\{\s*i\s*\}$/.test(p)));
+    ok(!args.length, `${f}: data-args carry ids only`, args.join(' | '));
+    /* every name the markup calls is registered with UI.actions */
+    const used = new Set([...all.matchAll(/data-(?:click|input|change)="([\w$]+)"/g)].map(m => m[1]));
+    const reg = (all.match(/UI\.actions\(\{([\s\S]*?)\}\)/) || ['', ''])[1].split(/[\s,]+/).filter(Boolean);
+    const missing = [...used].filter(n => n !== 'go' && !reg.includes(n));
+    ok(!missing.length, `${f}: every action is registered`, missing.join(', '));
+    ok(!/^const (esc|AR) =/m.test(all), `${f}: uses the shared esc/AR from common.js`);
+    const native = [...all.matchAll(/(?<![\w.])(prompt|confirm|alert)\(/g)].map(m => m[1]);
     ok(!native.length, `${f}: no browser prompt/confirm/alert`, native.join(', '));
   }
+  const csp = read('src/server.js');
+  ok(/"script-src 'self'"/.test(csp) && !/script-src[^"]*unsafe-inline/.test(csp), "CSP: script-src 'self', no unsafe-inline");
 
   head('server — patterns behind earlier failures');
   for (const f of sources) {

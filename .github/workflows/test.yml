@@ -2,7 +2,8 @@ name: test
 
 # Every push and pull request runs the full suite: most suites against PGlite
 # (PostgreSQL in WebAssembly) with a one-connection pool to surface deadlocks,
-# the concurrency suite against a real PostgreSQL 16 with the production pool.
+# the concurrency suite against a real PostgreSQL 16 with the production pool,
+# and the browser suite in Chromium under the production CSP.
 # A red run means: do not deploy.
 on:
   push:
@@ -31,4 +32,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - name: Chromium for the browser suite
+        run: npx playwright-core install --with-deps chromium
       - run: npm test

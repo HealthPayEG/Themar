@@ -22,6 +22,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.3",
-    "@electric-sql/pglite-socket": "0.3.3"
+    "@electric-sql/pglite-socket": "0.3.3",
+    "playwright-core": "1.63.0"
   }
 }

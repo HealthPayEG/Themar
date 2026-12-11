@@ -24,7 +24,10 @@ app.use(cookieParser());
    elsewhere or send anything to another server (connect-src 'self'). */
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  /* our own files only: no inline <script>, no onclick="…" — markup that
+     somehow got injected cannot run anything (public/common.js, Actions) */
+  "script-src 'self'",
+  "script-src-attr 'none'",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src https://fonts.gstatic.com",
   "img-src 'self' data:",
