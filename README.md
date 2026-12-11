@@ -26,11 +26,13 @@ cd /opt/themar/app && sudo -u themar node mkadmin.js <username> "<name>" admin
 | `themar-rollback` | switch to the previous release (run twice to come back) |
 | `themar-backup` | dump the database now |
 | `themar-backup --verify` | restore the newest dump into a scratch database and count it |
+| `themar-restore <file>` | put a backup back as the live database (keeps the old one) — see [docs/RESTORE.md](docs/RESTORE.md) |
 | `journalctl -u themar -f` | live log |
 
-Backups run nightly at 01:17 and are restore-tested every Sunday. They stay on
-the server until `/opt/themar/backup-remote` names an rsync destination —
-**until then, losing the server loses the backups too.**
+Backups run nightly at 01:17 and are restore-tested every Sunday. The newest is
+downloaded by hand every Saturday (Termius → SFTP → `/opt/themar/backups`);
+an rsync destination in `/opt/themar/backup-remote` would copy them automatically.
+To bring the system back after a mistake or on a new server: **[docs/RESTORE.md](docs/RESTORE.md)**.
 
 ### Layout on the server
 

@@ -24,7 +24,7 @@ if [[ -z "$DOMAIN" || "$DOMAIN" == "{" ]]; then echo "domain unknown — pass it
 echo "$DOMAIN" > "$BASE/.domain"
 
 # ---------- commands ----------
-say "Installing themar-deploy, themar-rollback, themar-backup"
+say "Installing themar-deploy, themar-rollback, themar-backup, themar-restore"
 cat > /usr/local/bin/themar-deploy <<EOF
 #!/usr/bin/env bash
 # pull the latest code, then build, migrate, switch and health-check a release
@@ -35,7 +35,8 @@ exec bash $REPO/deploy/deploy.sh "\$@"
 EOF
 printf '#!/usr/bin/env bash\nexec bash %s/deploy/rollback.sh "$@"\n' "$REPO" > /usr/local/bin/themar-rollback
 printf '#!/usr/bin/env bash\nexec bash %s/deploy/backup.sh "$@"\n'   "$REPO" > /usr/local/bin/themar-backup
-chmod 755 /usr/local/bin/themar-deploy /usr/local/bin/themar-rollback /usr/local/bin/themar-backup
+printf '#!/usr/bin/env bash\nexec bash %s/deploy/restore.sh "$@"\n'  "$REPO" > /usr/local/bin/themar-restore
+chmod 755 /usr/local/bin/themar-deploy /usr/local/bin/themar-rollback /usr/local/bin/themar-backup /usr/local/bin/themar-restore
 
 # ---------- backups ----------
 say "Scheduling backups"

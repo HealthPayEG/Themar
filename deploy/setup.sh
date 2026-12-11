@@ -102,6 +102,7 @@ cat <<EOF
    themar-backup     dump now   ·   themar-backup --verify   prove it restores
 
  Backups run nightly at 01:17 and are restore-tested every Sunday.
- They stay on this server until you set /opt/themar/backup-remote.
+ Restoring the old server's data instead?  themar-restore <file>
+ (skip mkadmin then — see docs/RESTORE.md)
 ────────────────────────────────────────────────
 EOF

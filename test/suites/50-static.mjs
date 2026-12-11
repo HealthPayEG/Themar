@@ -67,6 +67,19 @@ export default async function ({ ok, head }) {
   for (const route of ['/hand', '/cancel', '/manual', '/override'])
     ok(new RegExp(`staff\\.post\\('${route}', only\\('gate', 'admin'\\)`).test(staff), `${route} is gate or admin only`);
 
+  head('server scripts');
+  const { execFileSync } = await import('node:child_process');
+  for (const f of fs.readdirSync(path.join(ROOT, 'deploy')).filter(f => f.endsWith('.sh'))) {
+    let err = '';
+    try { execFileSync('bash', ['-n', path.join(ROOT, 'deploy', f)], { stdio: 'pipe' }); }
+    catch (e) { err = String(e.stderr || e.message).slice(0, 120); }
+    ok(!err, `deploy/${f} parses`, err);
+  }
+  const install = read('deploy/install.sh');
+  for (const cmd of ['themar-deploy', 'themar-rollback', 'themar-backup', 'themar-restore'])
+    ok(install.includes(`/usr/local/bin/${cmd}`), `install.sh installs ${cmd}`);
+  ok(fs.existsSync(path.join(ROOT, 'docs', 'RESTORE.md')), 'the restore guide is in the repo');
+
   head('migrations');
   const files = fs.readdirSync(path.join(ROOT, 'migrations')).sort();
   ok(files.every(f => /^\d{3}_[\w-]+\.sql$/.test(f)), 'named NNN_description.sql', files.join(', '));
