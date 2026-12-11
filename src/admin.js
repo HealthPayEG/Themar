@@ -10,7 +10,15 @@ const TODAY = `cairo_today()`;
 const bad = (res, m) => res.status(400).json({ error: m });
 const fail = (res, e) => { console.error(e); res.status(500).json({ error: 'server_error' }); };
 const str = v => String(v ?? '').trim();
-const int = v => (Number.isFinite(Number(v)) ? Number(v) : null);
+/* null, undefined and '' mean "not given" — Number() would turn them into 0,
+   and 0 as a point_id is a foreign key to nothing, which the database refuses */
+const int = v => {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isInteger(n) ? n : null;
+};
+/* ids are serial, so anything below 1 is "none" */
+const toId = v => { const n = int(v); return n !== null && n > 0 ? n : null; };
 
 function normPhone(p) {
   const d = String(p || '').replace(/\D/g, '').replace(/^20/, '0');
@@ -80,7 +88,7 @@ admin.delete('/points/:id', async (req, res) => {
    assigning a class would move its bus children off the bus point. */
 admin.post('/points/assign-class', async (req, res) => {
   try {
-    const classId = int(req.body?.class_id), pointId = int(req.body?.point_id);
+    const classId = toId(req.body?.class_id), pointId = toId(req.body?.point_id);
     const onlyFree = req.body?.only_unassigned !== false;
     if (!classId) return bad(res, 'class_required');
     const { rowCount } = await q(
@@ -114,7 +122,7 @@ admin.post('/classes', async (req, res) => {
     if (!code) return bad(res, 'code_required');
     const { rows } = await q(
       'INSERT INTO classes (code, grade, floor) VALUES ($1,$2,$3) RETURNING *',
-      [code, str(req.body?.grade), int(req.body?.floor) || 1]);
+      [code, str(req.body?.grade), int(req.body?.floor) ?? 1]);
     res.json(rows[0]);
   } catch (e) {
     if (e.code === '23505') return bad(res, 'code_exists');
@@ -172,19 +180,19 @@ admin.get('/students', async (req, res) => {
           AND ($3 = '' OR s.full_name ILIKE '%'||$3||'%')
         GROUP BY s.id, c.code, p.name
         ORDER BY c.code, s.full_name`,
-      [int(req.query.class_id), int(req.query.point_id), str(req.query.q)]);
+      [toId(req.query.class_id), toId(req.query.point_id), str(req.query.q)]);
     res.json(rows);
   } catch (e) { fail(res, e); }
 });
 
 admin.post('/students', async (req, res) => {
   try {
-    const name = str(req.body?.full_name), classId = int(req.body?.class_id);
+    const name = str(req.body?.full_name), classId = toId(req.body?.class_id);
     if (name.length < 3) return bad(res, 'name_required');
     if (!classId) return bad(res, 'class_required');
     const { rows } = await q(
       'INSERT INTO students (full_name, class_id, point_id) VALUES ($1,$2,$3) RETURNING *',
-      [name, classId, int(req.body?.point_id)]);
+      [name, classId, toId(req.body?.point_id)]);
     res.json(rows[0]);
   } catch (e) { fail(res, e); }
 });
@@ -199,8 +207,8 @@ admin.patch('/students/:id', async (req, res) => {
          point_id  = CASE WHEN $4 THEN $5::int ELSE point_id END,
          note      = COALESCE($6, note)
        WHERE id=$1 RETURNING *`,
-      [req.params.id, str(b.full_name), int(b.class_id),
-       Object.prototype.hasOwnProperty.call(b, 'point_id'), int(b.point_id),
+      [req.params.id, str(b.full_name), toId(b.class_id),
+       Object.prototype.hasOwnProperty.call(b, 'point_id'), toId(b.point_id),
        b.note === undefined ? null : str(b.note)]);
     if (!rows[0]) return res.status(404).json({ error: 'not_found' });
     res.json(rows[0]);
@@ -402,7 +410,7 @@ admin.post('/guardians/import', async (req, res) => {
 
 admin.post('/guardians/:id/link', async (req, res) => {
   try {
-    const studentId = int(req.body?.student_id);
+    const studentId = toId(req.body?.student_id);
     const rel = str(req.body?.relationship);
     const role = req.body?.role === 'authorized' ? 'authorized' : 'primary';
     if (!studentId) return bad(res, 'student_required');
@@ -468,7 +476,7 @@ admin.post('/staff', async (req, res) => {
     const name = str(req.body?.full_name);
     const role = ['admin', 'floor', 'gate'].includes(req.body?.role) ? req.body.role : null;
     const password = String(req.body?.password || '');
-    const points = (Array.isArray(req.body?.points) ? req.body.points : []).map(int).filter(Boolean);
+    const points = (Array.isArray(req.body?.points) ? req.body.points : []).map(toId).filter(Boolean);
 
     if (!/^[a-z0-9_.-]{3,30}$/.test(username)) return bad(res, 'bad_username');
     if (name.length < 3) return bad(res, 'name_required');
@@ -489,7 +497,7 @@ admin.post('/staff', async (req, res) => {
 admin.patch('/staff/:id', async (req, res) => {
   try {
     const b = req.body || {};
-    const points = Array.isArray(b.points) ? b.points.map(int).filter(Boolean) : null;
+    const points = Array.isArray(b.points) ? b.points.map(toId).filter(Boolean) : null;
     const { rows } = await q(
       `UPDATE staff SET
          full_name = COALESCE(NULLIF($2,''), full_name),
@@ -632,7 +640,7 @@ admin.get('/reports/day', async (req, res) => {
 admin.get('/reports/range', async (req, res) => {
   try {
     const from = str(req.query.from) || null, to = str(req.query.to) || null;
-    const classId = int(req.query.class_id);
+    const classId = toId(req.query.class_id);
     /* attendance and departures are counted in separate scalar subqueries.
        Joining both to students would multiply the rows day-by-day. */
     const { rows } = await q(

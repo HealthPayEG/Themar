@@ -9,7 +9,15 @@ const TODAY = `cairo_today()`;
 const bad = (res, m) => res.status(400).json({ error: m });
 const fail = (res, e) => { console.error(e); res.status(500).json({ error: 'server_error' }); };
 const str = v => String(v ?? '').trim();
-const int = v => (Number.isFinite(Number(v)) ? Number(v) : null);
+/* null, undefined and '' mean "not given" — Number() would turn them into 0,
+   and 0 as a point_id is a foreign key to nothing, which the database refuses */
+const int = v => {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isInteger(n) ? n : null;
+};
+/* ids are serial, so anything below 1 is "none" */
+const toId = v => { const n = int(v); return n !== null && n > 0 ? n : null; };
 
 /* a supervisor sees only their own points; admin and gate see all */
 function scoped(user) {
@@ -54,7 +62,7 @@ staff.get('/classes', async (req, res) => {
 
 staff.get('/queue', async (req, res) => {
   try {
-    const pointId = int(req.query.point_id);
+    const pointId = toId(req.query.point_id);
     if (!pointId) return bad(res, 'point_required');
     if (!mayTouch(req.user, pointId)) return res.status(403).json({ error: 'not_your_point' });
 
@@ -103,7 +111,7 @@ staff.get('/queue', async (req, res) => {
 /* point supervisor: the child has been sent down */
 staff.post('/call', async (req, res) => {
   try {
-    const requestId = int(req.body?.request_id), studentId = int(req.body?.student_id);
+    const requestId = toId(req.body?.request_id), studentId = toId(req.body?.student_id);
     if (!requestId || !studentId) return bad(res, 'missing');
 
     const { rows } = await q(
@@ -126,7 +134,7 @@ staff.post('/call', async (req, res) => {
 /* gate: the child has actually been handed over */
 staff.post('/hand', async (req, res) => {
   try {
-    const requestId = int(req.body?.request_id), studentId = int(req.body?.student_id);
+    const requestId = toId(req.body?.request_id), studentId = toId(req.body?.student_id);
     if (!requestId || !studentId) return bad(res, 'missing');
 
     const out = await tx(async c => {
@@ -166,7 +174,7 @@ staff.post('/hand', async (req, res) => {
 /* bus point: the child boarded */
 staff.post('/bus', async (req, res) => {
   try {
-    const studentId = int(req.body?.student_id);
+    const studentId = toId(req.body?.student_id);
     if (!studentId) return bad(res, 'missing');
     const { rows } = await q(
       `SELECT ${POINT_TODAY} AS point_id FROM students s ${POINT_JOIN} WHERE s.id=$1`, [studentId]);
@@ -191,7 +199,7 @@ staff.post('/bus', async (req, res) => {
 /* undo a departure recorded by mistake */
 staff.post('/undo-departure', async (req, res) => {
   try {
-    const studentId = int(req.body?.student_id);
+    const studentId = toId(req.body?.student_id);
     if (!studentId) return bad(res, 'missing');
     await tx(async c => {
       await c.query(`DELETE FROM departures WHERE student_id=$1 AND day=${TODAY}`, [studentId]);
@@ -206,7 +214,7 @@ staff.post('/undo-departure', async (req, res) => {
 
 staff.get('/attendance', async (req, res) => {
   try {
-    const classId = int(req.query.class_id), pointId = int(req.query.point_id);
+    const classId = toId(req.query.class_id), pointId = toId(req.query.point_id);
     if (!classId && !pointId) return bad(res, 'class_or_point_required');
     const { rows } = await q(
       `SELECT s.id, s.full_name, c.code AS class_code,
@@ -225,7 +233,7 @@ staff.get('/attendance', async (req, res) => {
 
 staff.post('/attendance', async (req, res) => {
   try {
-    const studentId = int(req.body?.student_id);
+    const studentId = toId(req.body?.student_id);
     const status = ['present', 'late', 'absent', 'excused'].includes(req.body?.status)
       ? req.body.status : null;
     if (!studentId || !status) return bad(res, 'missing');
@@ -258,7 +266,7 @@ staff.post('/attendance', async (req, res) => {
 staff.post('/attendance/bulk', async (req, res) => {
   try {
     const ids = (Array.isArray(req.body?.student_ids) ? req.body.student_ids : [])
-      .map(int).filter(Boolean);
+      .map(toId).filter(Boolean);
     const status = ['present', 'late', 'absent', 'excused'].includes(req.body?.status)
       ? req.body.status : 'present';
     if (!ids.length) return bad(res, 'missing');
@@ -274,7 +282,7 @@ staff.post('/attendance/bulk', async (req, res) => {
 
 staff.post('/override', async (req, res) => {
   try {
-    const studentId = int(req.body?.student_id), pointId = int(req.body?.point_id);
+    const studentId = toId(req.body?.student_id), pointId = toId(req.body?.point_id);
     if (!studentId) return bad(res, 'missing');
     if (!pointId) {
       await q(`DELETE FROM point_overrides WHERE student_id=$1 AND day=${TODAY}`, [studentId]);
@@ -327,7 +335,7 @@ staff.get('/lookup', async (req, res) => {
 /* staff-created request, for a parent with no phone — the reason is recorded */
 staff.post('/manual', async (req, res) => {
   try {
-    const studentId = int(req.body?.student_id), guardianId = int(req.body?.guardian_id);
+    const studentId = toId(req.body?.student_id), guardianId = toId(req.body?.guardian_id);
     const reason = str(req.body?.reason);
     if (!studentId || !guardianId) return bad(res, 'missing');
     if (reason.length < 3) return bad(res, 'reason_required');
