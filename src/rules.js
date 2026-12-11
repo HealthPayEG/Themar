@@ -46,6 +46,8 @@ export const bad = (res, code) => res.status(400).json({ error: code });
 export function fail(res, e) {
   if (e instanceof Refusal) return res.status(e.status).json({ error: e.code });
   if (e?.code === '23505') return res.status(409).json({ error: 'conflict' });
+  /* a class or point id that does not exist: the client's mistake, not ours */
+  if (e?.code === '23503') return res.status(400).json({ error: 'bad_reference' });
   console.error(e);
   if (!res.headersSent) res.status(500).json({ error: 'server_error' });
 }

@@ -76,6 +76,17 @@ export default async function ({ sql, actor, ok, head }) {
     `SELECT gs.role FROM guardian_students gs JOIN guardians g ON g.id = gs.guardian_id WHERE g.phone = '01022223333'`);
   ok(l3?.role === 'authorized', 'the link carries the authorised role');
 
+  head('editing a student in one place');
+  const cls2 = (await A('/api/admin/classes', { method: 'POST', body: { code: 'G4-y' } })).data;
+  let e = await A(`/api/admin/students/${friend.id}`, { method: 'PATCH', body: {
+    full_name: 'عمرو عبدالشافي محمد', class_id: cls2.id, point_id: 3, note: 'يستلمه أحمد أحيانًا' } });
+  ok(e.status === 200 && e.data.class_id === cls2.id && e.data.point_id === 3 && e.data.note === 'يستلمه أحمد أحيانًا',
+    'name, class, point and note saved together', JSON.stringify(e.data));
+  e = await A(`/api/admin/students/${friend.id}`, { method: 'PATCH', body: { point_id: null } });
+  ok(e.status === 200 && e.data.point_id === null && e.data.class_id === cls2.id, 'clearing the point keeps the class');
+  e = await A(`/api/admin/students/${friend.id}`, { method: 'PATCH', body: { class_id: 999999 } });
+  ok(e.status === 400 && e.data?.error === 'bad_reference', 'a class that does not exist is a 400, not a server error', JSON.stringify(e.data));
+
   head('the review page lives inside the admin page');
   const red = await A('/requests');
   ok(red.status === 302 && red.headers.get('location') === '/admin#requests', '/requests redirects to the admin section');

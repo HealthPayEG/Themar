@@ -294,9 +294,9 @@ async function arrive() {
 }
 
 async function cancel(id) {
-  if (!confirm('إلغاء طلب الاستلام؟')) return;
+  if (!await UI.confirm('سيُلغى طلبك ويُحذف من قائمة المشرفين.', { title:'إلغاء طلب الاستلام', ok:'إلغاء الطلب', cancel:'رجوع', danger:true })) return;
   try { await api('/requests/' + id + '/cancel', {}); ME.active = null; drawChildren(); }
-  catch (e) { alert(ERR[e.message] || 'تعذّر الإلغاء'); }
+  catch (e) { UI.alert(ERR[e.message] || 'تعذّر الإلغاء'); }
 }
 
 async function changePin() {

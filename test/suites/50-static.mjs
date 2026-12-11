@@ -23,6 +23,10 @@ export default async function ({ ok, head }) {
     ok(!bad.length, `${f}: inline handlers pass only numeric ids`, bad.join(' | '));
     ok(!/^const (esc|AR) =/m.test(s), `${f}: uses the shared esc/AR from common.js`);
     ok(s.includes('<script src="/common.js"></script>'), `${f}: loads common.js`);
+    /* the browser's own pop-ups show the site address, hold no lists or
+       choices, and cannot be styled — every dialog goes through UI */
+    const native = [...s.matchAll(/(?<![\w.])(prompt|confirm|alert)\(/g)].map(m => m[1]);
+    ok(!native.length, `${f}: no browser prompt/confirm/alert`, native.join(', '));
   }
 
   head('server — patterns behind earlier failures');

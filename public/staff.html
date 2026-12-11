@@ -341,9 +341,10 @@ async function hand(req, st) {
   catch (e) { say(e.message); }
 }
 async function cancelReq(req, st) {
-  const reason = prompt('سبب الإلغاء (مثلًا: غادر ولي الأمر، استلمه شخص آخر):', '');
+  const reason = await UI.ask({ title:'إلغاء طلب الاستلام', label:'سبب الإلغاء',
+    placeholder:'مثلًا: غادر ولي الأمر، استلمه شخص آخر', multiline:true, min:3,
+    minMsg:'اكتب سببًا (٣ أحرف على الأقل)', ok:'إلغاء الطلب', danger:true });
   if (reason === null) return;
-  if (reason.trim().length < 3) return say('reason_required');
   try { await api('/staff/cancel', { method:'POST', body:{ request_id:req, student_id:st, reason } }); renderOut(); }
   catch (e) { say(e.message); }
 }
@@ -352,7 +353,7 @@ async function bus(id) {
   catch (e) { say(e.message); }
 }
 async function undoDep(id) {
-  if (!confirm('تراجع عن تسجيل الانصراف؟')) return;
+  if (!await UI.confirm('سيعود الطالب إلى القائمة كأنه لم ينصرف.', { title:'تراجع عن الانصراف', ok:'تراجع', cancel:'رجوع' })) return;
   try { await api('/staff/undo-departure', { method:'POST', body:{ student_id:id } }); renderOut(); }
   catch (e) { say(e.message); }
 }
@@ -397,9 +398,10 @@ function doFind() {
 async function manual(studentId, guardianId) {
   const st = FOUND.find(x => x.id === studentId) || {};
   const g = (st.guardians || []).find(x => x.guardian_id === guardianId) || {};
-  const reason = prompt(`طلب استلام يدوي باسم ${g.name || ''} — اكتب السبب:`, '');
+  const reason = await UI.ask({ title:'طلب استلام يدوي', text:`${st.full_name || ''} — باسم ${g.name || ''}`,
+    label:'السبب', placeholder:'مثلًا: هاتف ولي الأمر لا يعمل', multiline:true, min:3,
+    minMsg:'اكتب سببًا (٣ أحرف على الأقل)', ok:'تسجيل الطلب' });
   if (reason === null) return;
-  if (reason.trim().length < 3) return say('reason_required');
   try {
     await api('/staff/manual', { method:'POST',
       body:{ student_id:studentId, guardian_id:guardianId, reason } });

@@ -132,18 +132,19 @@ footer .s{color:var(--slate);font-weight:500}
 }
 @media (prefers-reduced-motion:reduce){aside,.veil{transition:none}}
 
-/* ---------- dialog ---------- */
-.modal{position:fixed;inset:0;z-index:60;background:rgba(15,28,38,.5);display:none;
- align-items:flex-end;justify-content:center}
-.modal.on{display:flex}
-.sheet{background:var(--paper);width:100%;max-width:560px;max-height:92dvh;overflow-y:auto;
- border-radius:16px 16px 0 0;padding:18px 18px 22px}
-@media (min-width:921px){.modal{align-items:center}.sheet{border-radius:16px}}
-.sheet h2{font-size:17px;font-weight:600;margin-bottom:4px}
-.sheet .sub{font-size:13px;color:var(--mute);margin-bottom:14px}
-.sheet .field{margin-bottom:12px}
-.sheet .acts{display:flex;gap:8px;margin-top:16px}
-.sheet .acts .b{flex:1}
+/* ---------- panels (shell from common.js UI) ---------- */
+.ui-sheet .sub{font-size:13px;color:var(--mute);margin-bottom:14px}
+.ui-sheet .field{margin-bottom:12px}
+.ui-sheet .acts{display:flex;gap:8px;margin-top:16px}
+.ui-sheet .acts .b{flex:1}
+.ui-sheet h3{font-size:14.5px;font-weight:600;margin:20px 0 8px;padding-top:14px;border-top:1px solid var(--line)}
+.ui-sheet .msg{margin-bottom:12px}
+.lrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px dashed #EEF1F3}
+.lrow:last-child{border-bottom:0}
+.lrow .nm{flex:1;min-width:0;line-height:1.6}
+.ui-sheet a.wa{flex:1;display:flex;align-items:center;justify-content:center;border-radius:9px;
+ padding:11px 20px;background:var(--go);color:#fff;font-weight:600;font-size:15px;text-decoration:none}
+.linkbox{direction:ltr;font-size:13.5px;background:var(--canvas);border-radius:9px;padding:10px;word-break:break-all;margin-bottom:12px}
 .picks{margin-top:8px;border:1px solid var(--line);border-radius:10px;max-height:46dvh;overflow-y:auto}
 .picks button{display:flex;align-items:center;gap:8px;width:100%;border:0;border-bottom:1px solid #F1F4F6;
  background:none;font-family:inherit;font-size:15px;color:var(--ink);text-align:right;padding:12px;cursor:pointer}
@@ -229,10 +230,6 @@ footer .s{color:var(--slate);font-weight:500}
   </div>
 </div>
 
-<div class="modal" id="modal" onclick="if (event.target === this) closeModal()">
-  <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
-</div>
-
 <script src="/common.js"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -263,6 +260,8 @@ const ERRORS = {
   cannot_delete_self:'لا يمكنك حذف حسابك',
   student_required:'اختر الطالب',
   relationship_required:'اختر صلة القرابة',
+  bad_reference:'الفصل أو النقطة غير موجودة — حدّث الصفحة',
+  conflict:'موجود بالفعل',
   bad_date:'تاريخ الانتهاء غير صحيح — يجب أن يكون اليوم أو بعده',
   not_found:'لم يُعثر عليه — حدّث الصفحة',
   links_required:'اربط كل طفل بطالب واختر صلة القرابة',
@@ -489,15 +488,26 @@ async function addPoint() {
     tab('points');
   } catch (e) { say(e.message); }
 }
-async function renamePoint(id) {
-  const cur = (POINTS.find(p => p.id === id) || {}).name || '';
-  const name = prompt('اسم النقطة:', cur);
-  if (!name) return;
-  try { await api('/admin/points/' + id, { method:'PATCH', body:{ name } }); tab('points'); }
-  catch (e) { say(e.message); }
+function renamePoint(id) {
+  const p = POINTS.find(x => x.id === id);
+  if (!p) return;
+  openModal(`<h2>تعديل نقطة الانتظار</h2><div class="sub">${esc(p.name)}</div>
+    <div class="msg" id="mmsg"></div>
+    ${field('اسم النقطة', `<input id="ep_name" value="${esc(p.name)}">`)}
+    ${field('النوع', `<select id="ep_kind">${sel(p.kind, [['parent', 'انصراف أولياء الأمور'], ['bus', 'باصات'], ['other', 'أخرى']])}</select>`)}
+    ${field('ملاحظة (اختياري)', `<input id="ep_note" value="${esc(p.note || '')}">`)}
+    ${panelActs(() => savePoint(p.id))}`);
+}
+async function savePoint(id) {
+  try {
+    await api('/admin/points/' + id, { method:'PATCH', body:{
+      name:$('ep_name').value, kind:$('ep_kind').value, note:$('ep_note').value } });
+    closeModal(); tab('points'); say('تم الحفظ', true);
+  } catch (e) { msay(e.message); }
 }
 async function delPoint(id) {
-  if (!confirm('حذف هذه النقطة؟')) return;
+  const p = POINTS.find(x => x.id === id) || {};
+  if (!await UI.confirm(`حذف نقطة «${p.name || ''}»؟`, { title:'حذف نقطة', ok:'حذف', danger:true })) return;
   try { await api('/admin/points/' + id, { method:'DELETE' }); tab('points'); }
   catch (e) { say(e.message); }
 }
@@ -552,15 +562,26 @@ async function addClass() {
     tab('classes');
   } catch (e) { say(e.message); }
 }
-async function editClass(id) {
-  const c = CLASSES.find(x => x.id === id) || {};
-  const nc = prompt('رمز الفصل:', c.code || ''); if (nc === null) return;
-  const ng = prompt('المرحلة:', c.grade || ''); if (ng === null) return;
-  try { await api('/admin/classes/' + id, { method:'PATCH', body:{ code:nc, grade:ng } }); tab('classes'); }
-  catch (e) { say(e.message); }
+function editClass(id) {
+  const c = CLASSES.find(x => x.id === id);
+  if (!c) return;
+  openModal(`<h2>تعديل الفصل</h2><div class="sub">${esc(c.code)}</div>
+    <div class="msg" id="mmsg"></div>
+    ${field('رمز الفصل', `<input id="ec_code" value="${esc(c.code)}">`)}
+    ${field('المرحلة', `<input id="ec_grade" value="${esc(c.grade || '')}">`)}
+    ${field('الدور', `<select id="ec_floor">${floorOpts(c.floor)}</select>`)}
+    ${panelActs(() => saveClass(c.id))}`);
+}
+async function saveClass(id) {
+  try {
+    await api('/admin/classes/' + id, { method:'PATCH', body:{
+      code:$('ec_code').value, grade:$('ec_grade').value, floor:$('ec_floor').value } });
+    closeModal(); tab('classes'); say('تم الحفظ', true);
+  } catch (e) { msay(e.message); }
 }
 async function delClass(id) {
-  if (!confirm('حذف هذا الفصل؟')) return;
+  const c = CLASSES.find(x => x.id === id) || {};
+  if (!await UI.confirm(`حذف فصل «${c.code || ''}»؟`, { title:'حذف فصل', ok:'حذف', danger:true })) return;
   try { await api('/admin/classes/' + id, { method:'DELETE' }); tab('classes'); }
   catch (e) { say(e.message); }
 }
@@ -632,23 +653,89 @@ async function addStudent() {
     RENDER.students();
   } catch (e) { say(e.message); }
 }
-async function editStudent(id) {
+function editStudent(id) {
   const s = STUDENTS.find(x => x.id === id);
   if (!s) return;
-  const name = prompt('اسم الطالب:', s.full_name); if (name === null) return;
-  const pts = POINTS.map((p, i) => `${i + 1}) ${p.name}`).join('\n');
-  const pick = prompt(`نقطة الانتظار — اكتب الرقم، أو 0 لبلا نقطة:\n${pts}`,
-    String(POINTS.findIndex(p => p.id === s.point_id) + 1));
-  if (pick === null) return;
-  const idx = Number(pick);
-  const point_id = idx > 0 && POINTS[idx - 1] ? POINTS[idx - 1].id : null;
+  openModal(`<h2>تعديل الطالب</h2><div class="sub">${esc(s.full_name)}</div>
+    <div class="msg" id="mmsg"></div>
+    ${field('الاسم', `<input id="es_name" value="${esc(s.full_name)}">`)}
+    ${field('الفصل', `<select id="es_class">${classOpts(s.class_id)}</select>`)}
+    ${field('نقطة الانتظار', `<select id="es_point">${pointOpts(s.point_id)}</select>`)}
+    ${field('ملاحظة (اختياري)', `<input id="es_note" value="${esc(s.note || '')}" placeholder="مثل: حساسية، لا يُسلَّم إلا للأم">`)}
+    ${panelActs(() => saveStudent(s.id))}
+    <h3>من يحق له الاستلام</h3>
+    ${s.guardians.length ? s.guardians.map(g => `<div class="lrow">
+      <div class="nm"><b>${esc(g.name)}</b> ${linkChip(g)}<br>
+        <span class="muted">${esc(g.relationship)} · <span dir="ltr">${esc(g.phone)}</span></span></div>
+      <button class="b danger sm" onclick="unlinkFromStudent(${g.guardian_id},${s.id})">إلغاء الربط</button>
+    </div>`).join('') : '<div class="note">لا أحد مرتبط بهذا الطالب — لا يُسلَّم لأحد.</div>'}
+    <div class="acts"><button class="b ghost" onclick="guardianFind(${s.id})">+ ربط ولي أمر أو مفوّض</button></div>`);
+}
+async function saveStudent(id) {
   try {
-    await api('/admin/students/' + s.id, { method:'PATCH', body:{ full_name:name, point_id } });
-    RENDER.students();
-  } catch (e) { say(e.message); }
+    await api('/admin/students/' + id, { method:'PATCH', body:{
+      full_name:$('es_name').value, class_id:$('es_class').value,
+      point_id:$('es_point').value || null, note:$('es_note').value } });
+    closeModal(); await RENDER.students(); say('تم الحفظ', true);
+  } catch (e) { msay(e.message); }
+}
+async function unlinkFromStudent(gid, sid) {
+  const s = STUDENTS.find(x => x.id === sid) || { guardians: [] };
+  const g = s.guardians.find(x => x.guardian_id === gid) || {};
+  if (await UI.confirm(`لن يستطيع ${g.name || 'هذا الشخص'} طلب استلام ${s.full_name || 'الطالب'} بعد الآن.`,
+                       { title:'إلغاء الربط', ok:'إلغاء الربط', cancel:'رجوع', danger:true })) {
+    try { await api(`/admin/guardians/${gid}/link/${sid}`, { method:'DELETE' }); await RENDER.students(); }
+    catch (e) { say(e.message); }
+  }
+  editStudent(sid);
+}
+
+/* linking from the student's side: find the guardian by name or phone */
+function guardianFind(sid) {
+  const s = STUDENTS.find(x => x.id === sid);
+  if (!s) return;
+  LINK = { gid: null, sid, from: 'student' };
+  openModal(`<h2>ربط ولي أمر أو مفوّض</h2>
+    <div class="sub">بـ ${esc(s.full_name)} — ابحث بالاسم أو رقم الهاتف</div>
+    <div class="msg" id="mmsg"></div>
+    <div id="lk_find">
+      <label for="gq">الاسم أو الهاتف</label>
+      <input id="gq" placeholder="مثل: أحمد عادل أو 010" autocomplete="off" oninput="drawGuardianPicks()">
+      <div class="picks" id="lk_list"><div class="none">اكتب حرفين على الأقل</div></div>
+      <div class="hint">غير موجود؟ أضفه أولًا من صفحة أولياء الأمور.</div>
+    </div>
+    <div id="lk_rest" class="hide"></div>
+    <div class="acts" id="lk_acts"><button class="b ghost" onclick="editStudent(${s.id})">رجوع</button></div>`);
+  setTimeout(() => $('gq')?.focus(), 50);
+}
+async function drawGuardianPicks() {
+  const term = $('gq').value.trim();
+  clearTimeout(drawGuardianPicks.t);
+  if (term.length < 2) { $('lk_list').innerHTML = '<div class="none">اكتب حرفين على الأقل</div>'; return; }
+  drawGuardianPicks.t = setTimeout(async () => {
+    const list = await api('/admin/guardians?q=' + encodeURIComponent(term)).catch(() => []);
+    if (!$('lk_list') || $('gq').value.trim() !== term) return;
+    GUARDIANS = list;
+    $('lk_list').innerHTML = list.slice(0, 30).map(g => {
+      const has = g.children.some(k => k.student_id === LINK.sid);
+      return `<button ${has ? 'disabled' : ''} onclick="pickGuardian(${g.id})">
+        <span class="nm"><b>${esc(g.full_name)}</b><br>
+          <span class="muted" dir="ltr">${esc(g.phone)}</span>
+          <span class="muted"> · ${g.children.length ? 'مرتبط بـ' + esc(g.children.map(k => k.name.split(' ')[0]).join('، ')) : 'غير مرتبط'}</span></span>
+        ${has ? '<span class="chip ok">مرتبط بالفعل</span>' : '<span class="muted">اختيار ‹</span>'}</button>`;
+    }).join('') || '<div class="none">لا يوجد ولي أمر بهذا الاسم أو الرقم</div>';
+  }, 250);
+}
+function pickGuardian(gid) {
+  const g = GUARDIANS.find(x => x.id === gid);
+  if (!g) return;
+  LINK.gid = gid;
+  linkForm(g.full_name);
 }
 async function delStudent(id) {
-  if (!confirm('حذف هذا الطالب؟')) return;
+  const s = STUDENTS.find(x => x.id === id) || {};
+  if (!await UI.confirm(`حذف «${s.full_name || ''}» من الكشف؟ يُحفظ سجله السابق.`,
+                        { title:'حذف طالب', ok:'حذف', danger:true })) return;
   try { await api('/admin/students/' + id, { method:'DELETE' }); RENDER.students(); }
   catch (e) { say(e.message); }
 }
@@ -697,6 +784,7 @@ RENDER.guardians = async () => {
         </div>`).join('') : '<span class="chip warn">غير مرتبط بأي طالب</span>'}</div>
       <div class="row-acts">
         <button class="b sm" onclick="linkDialog(${g.id})">ربط طالب</button>
+        <button class="b ghost sm" onclick="editGuardian(${g.id})">تعديل</button>
         <button class="b ghost sm" onclick="sendLink(${g.id})">رابط التسجيل</button>
         <button class="b danger sm" onclick="delGuardian(${g.id})">حذف</button>
       </div></div>`).join('') ||
@@ -723,9 +811,8 @@ async function addGuardian() {
 }
 
 /* ---------- dialog ---------- */
-function openModal(html) { $('sheet').innerHTML = html; $('modal').classList.add('on'); }
-function closeModal() { $('modal').classList.remove('on'); $('sheet').innerHTML = ''; }
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+function openModal(html) { UI.open(html); }
+function closeModal() { UI.close(); }
 const msay = t => { const m = $('mmsg'); if (!m) return say(t);
   m.textContent = ERRORS[t] || t; m.className = 'msg err'; };
 
@@ -756,13 +843,26 @@ function linkChip(k) {
   return `<span class="chip warn">مفوّض${k.expires_on ? ' حتى ' + esc(k.expires_on) : ''}</span>`;
 }
 
-let LINK = null;   /* { gid, sid } while the dialog is open */
+let LINK = null;   /* { gid, sid, from } while a link panel is open */
+
+const kindName = k => k === 'bus' ? 'باصات' : k === 'parent' ? 'انصراف أولياء الأمور' : 'أخرى';
+const floorOpts = sel => [0, 1, 2, 3, 4].map(f =>
+  `<option value="${f}" ${f === sel ? 'selected' : ''}>${f === 0 ? 'الأرضي' : 'الدور ' + AR(f)}</option>`).join('');
+const sel = (cur, pairs) => pairs.map(([v, t]) =>
+  `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${t}</option>`).join('');
+const field = (label, html) => `<div class="field"><label>${label}</label>${html}</div>`;
+/* the open panel's save action — set by each editor, so the button's
+   handler stays a fixed string (no text ever reaches an inline handler) */
+let PANEL_SAVE = () => {};
+const panelActs = (save) => { PANEL_SAVE = save; return `<div class="acts">
+  <button class="b" onclick="PANEL_SAVE()">حفظ</button>
+  <button class="b ghost" onclick="closeModal()">إغلاق</button></div>`; };
 
 function linkDialog(gid) {
   const g = GUARDIANS.find(x => x.id === gid);
   if (!g) return;
   if (!STUDENTS.length) return say('أضف الطلاب أولًا');
-  LINK = { gid, sid: null };
+  LINK = { gid, sid: null, from: 'guardian' };
   openModal(`
     <h2>ربط طالب</h2>
     <div class="sub">بـ ${esc(g.full_name)} — ابحث عن الطالب ثم اختر صلته به</div>
@@ -803,13 +903,18 @@ function pickStudent(sid) {
   const s = STUDENTS.find(x => x.id === sid);
   if (!s) return;
   LINK.sid = sid;
+  linkForm(s.full_name + ' — ' + s.class_code);
+}
+
+/* the relationship step, whichever side the link started from */
+function linkForm(chosenName) {
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
   $('lk_find').classList.add('hide');
   $('lk_rest').classList.remove('hide');
   $('lk_rest').innerHTML = `
-    <div class="chosen field"><b>${esc(s.full_name)}</b><span class="muted">${esc(s.class_code)}</span>
+    <div class="chosen field"><b>${esc(chosenName)}</b>
       <button class="b ghost sm" onclick="backToFind()">تغيير</button></div>
-    <div class="field"><label for="lk_rel">صلته بالطالب</label>
+    <div class="field"><label for="lk_rel">الصلة بالطالب</label>
       <select id="lk_rel" onchange="relChanged()">${relOptions()}</select></div>
     <div id="lk_auth" class="hide">
       <div class="field"><label for="lk_exp">ينتهي التفويض بعد يوم (اختياري)</label>
@@ -824,6 +929,7 @@ function pickStudent(sid) {
 }
 
 function backToFind() {
+  if (LINK.from === 'student') return guardianFind(LINK.sid);
   LINK.sid = null;
   $('lk_rest').classList.add('hide');
   $('lk_find').classList.remove('hide');
@@ -842,6 +948,7 @@ async function saveLink() {
     await api('/admin/guardians/' + LINK.gid + '/link', { method:'POST', body:{
       student_id: LINK.sid, relationship: el.value, role,
       expires_on: role === 'authorized' ? ($('lk_exp').value || null) : null } });
+    if (LINK.from === 'student') { const sid = LINK.sid; await RENDER.students(); editStudent(sid); say('تم الربط', true); return; }
     closeModal();
     await RENDER.guardians();
     say('تم الربط', true);
@@ -849,23 +956,64 @@ async function saveLink() {
 }
 
 async function unlink(gid, sid) {
-  if (!confirm('إلغاء ربط هذا الطالب بولي الأمر؟ لن يستطيع طلب استلامه بعدها.')) return;
+  const g = GUARDIANS.find(x => x.id === gid) || { children: [] };
+  const k = g.children.find(x => x.student_id === sid) || {};
+  if (!await UI.confirm(`لن يستطيع ${g.full_name || 'ولي الأمر'} طلب استلام ${k.name || 'هذا الطالب'} بعد الآن.`,
+                        { title:'إلغاء الربط', ok:'إلغاء الربط', cancel:'رجوع', danger:true })) return;
   try { await api(`/admin/guardians/${gid}/link/${sid}`, { method:'DELETE' }); RENDER.guardians(); }
   catch (e) { say(e.message); }
 }
 
+function editGuardian(id) {
+  const g = GUARDIANS.find(x => x.id === id);
+  if (!g) return;
+  openModal(`<h2>تعديل بيانات ولي الأمر</h2><div class="sub">${esc(g.full_name)}</div>
+    <div class="msg" id="mmsg"></div>
+    ${field('الاسم', `<input id="eg_name" value="${esc(g.full_name)}">`)}
+    ${field('رقم الهاتف', `<input id="eg_phone" value="${esc(g.phone)}" dir="ltr" inputmode="numeric" maxlength="11">`)}
+    ${field('الحالة', `<select id="eg_active">${sel(g.active ? 1 : 0, [[1, 'نشط'], [0, 'موقوف — لا يستطيع طلب الاستلام']])}</select>`)}
+    <div class="hint">تغيير الرقم لا يغيّر الرمز السري؛ يدخل ولي الأمر بالرقم الجديد.</div>
+    ${panelActs(() => saveGuardian(g.id))}`);
+}
+async function saveGuardian(id) {
+  if (!validPhone($('eg_phone'))) return msay('bad_phone');
+  try {
+    await api('/admin/guardians/' + id, { method:'PATCH', body:{
+      full_name:$('eg_name').value, phone:$('eg_phone').value, active:$('eg_active').value === '1' } });
+    closeModal(); await RENDER.guardians(); say('تم الحفظ', true);
+  } catch (e) { msay(e.message); }
+}
+
 async function sendLink(gid) {
+  const g = GUARDIANS.find(x => x.id === gid) || {};
   try {
     const r = await api('/admin/guardians/' + gid + '/token', { method:'POST' });
     const url = location.origin + r.link;
-    copyText(url);
-    prompt(`أرسل هذا الرابط لولي الأمر (صالح ${AR(r.hours)} ساعة):`, url);
+    const text = `السلام عليكم، هذا رابط تسجيلك في تطبيق استلام الطلاب — أكاديمية ثمار. `
+               + `افتحه واختر رمزًا سريًا من ٤ أرقام (صالح ${AR(r.hours)} ساعة):\n${url}`;
+    const wa = /^01\d{9}$/.test(g.phone || '')
+      ? 'https://wa.me/2' + g.phone + '?text=' + encodeURIComponent(text) : '';
+    openModal(`<h2>رابط التسجيل</h2>
+      <div class="sub">لـ ${esc(g.full_name || '')} — صالح لمرة واحدة خلال ${AR(r.hours)} ساعة.
+        أي رابط سابق له لم يُستخدم أُلغي.</div>
+      <div class="linkbox" id="lnk">${esc(url)}</div>
+      <div class="acts">
+        ${wa ? `<a class="wa" href="${esc(wa)}" target="_blank" rel="noopener">إرسال عبر واتساب</a>` : ''}
+        <button class="b ghost" onclick="copyLink()">نسخ الرابط</button>
+      </div>
+      <div class="acts"><button class="b ghost" onclick="closeModal()">إغلاق</button></div>`);
   } catch (e) { say(e.message); }
+}
+function copyLink() {
+  const t = $('lnk')?.textContent || '';
+  copyText(t);
+  say('تم نسخ الرابط', true);
 }
 
 async function delGuardian(id) {
   const g = GUARDIANS.find(x => x.id === id) || {};
-  if (!confirm(`حذف ${g.full_name || 'ولي الأمر'}؟`)) return;
+  if (!await UI.confirm(`حذف ${g.full_name || 'ولي الأمر'}؟ سيُلغى ربطه بكل الطلاب.`,
+                        { title:'حذف ولي أمر', ok:'حذف', danger:true })) return;
   try { await api('/admin/guardians/' + id, { method:'DELETE' }); RENDER.guardians(); }
   catch (e) { say(e.message); }
 }
@@ -976,17 +1124,21 @@ async function rqApprove(id) {
     if (sid) links.push({ student_id: Number(sid), relationship: rel.value, role: relRole(rel) });
   }
   if (!links.length) return say('links_required');
-  if (links.length < n && !confirm(`سيُربط ${AR(links.length)} من ${AR(n)} فقط. متابعة؟`)) return;
-  if (!confirm('تأكيد الاعتماد؟ سيتمكن من طلب استلام هؤلاء الطلاب.')) return;
+  const part = links.length < n ? `سيُربط ${AR(links.length)} من ${AR(n)} فقط.\n` : '';
+  if (!await UI.confirm(part + `سيتمكن ${r.full_name} من طلب استلام ${links.length === 1 ? 'هذا الطالب' : 'هؤلاء الطلاب'}.`,
+                        { title:'اعتماد الطلب', ok:'اعتماد', cancel:'رجوع' })) return;
   try { await api(`/requests/${id}/approve`, { method:'POST', body:{ links } });
         await RENDER.requests(); say('تم الاعتماد', true); }
   catch (e) { say(e.message); }
 }
 
 async function rqReject(id) {
-  const reason = prompt('سبب الرفض — سيظهر لولي الأمر داخل التطبيق:', '');
+  const r = RQ_ROWS.find(x => x.id === id) || {};
+  const reason = await UI.ask({ title:'رفض الطلب', text:`طلب ${r.full_name || ''}`,
+    label:'سبب الرفض — سيظهر لولي الأمر داخل التطبيق', multiline:true, min:3,
+    minMsg:'اكتب سببًا واضحًا (٣ أحرف على الأقل)', ok:'رفض', danger:true,
+    placeholder:'مثل: لم نجد الطالب في هذا الفصل — تواصل مع الإدارة' });
   if (reason === null) return;
-  if (reason.trim().length < 3) return say('reason_required');
   try { await api(`/requests/${id}/reject`, { method:'POST', body:{ reason } });
         await RENDER.requests(); say('تم الرفض', true); }
   catch (e) { say(e.message); }
@@ -994,7 +1146,8 @@ async function rqReject(id) {
 
 async function rqDrop(id) {
   const r = RQ_ROWS.find(x => x.id === id) || {};
-  if (!confirm(`حذف طلب ${r.full_name || ''} وحسابه نهائيًا؟\n\nيُستخدم للطلبات غير الجادة فقط.`)) return;
+  if (!await UI.confirm(`حذف طلب ${r.full_name || ''} وحسابه نهائيًا؟\nيُستخدم للطلبات غير الجادة فقط.`,
+                        { title:'حذف الطلب', ok:'حذف', danger:true })) return;
   try { await api('/requests/' + id, { method:'DELETE' }); await RENDER.requests(); say('تم الحذف', true); }
   catch (e) { say(e.message); }
 }
@@ -1051,27 +1204,42 @@ async function addStaff() {
     tab('staff');
   } catch (e) { say(e.message); }
 }
-async function editStaff(id) {
+function editStaff(id) {
   const s = STAFF.find(x => x.id === id);
   if (!s) return;
-  const name = prompt('الاسم:', s.full_name); if (name === null) return;
-  const pts = POINTS.map((p, i) => `${i + 1}) ${p.name}`).join('\n');
-  const pick = prompt(`أرقام النقاط مفصولة بفاصلة (مثال: 1,2) أو اتركه فارغًا:\n${pts}`,
-    (s.points || []).map(id => POINTS.findIndex(p => p.id === id) + 1).filter(Boolean).join(','));
-  if (pick === null) return;
-  const points = pick.split(',').map(x => POINTS[Number(x.trim()) - 1]).filter(Boolean).map(p => p.id);
-  try { await api('/admin/staff/' + s.id, { method:'PATCH', body:{ full_name:name, points } }); tab('staff'); }
-  catch (e) { say(e.message); }
+  openModal(`<h2>تعديل المشرف</h2><div class="sub" dir="ltr" style="text-align:right">${esc(s.username)}</div>
+    <div class="msg" id="mmsg"></div>
+    ${field('الاسم', `<input id="ef_name" value="${esc(s.full_name)}">`)}
+    ${field('الصلاحية', `<select id="ef_role">${sel(s.role, [['floor', 'مشرف نقطة انتظار'], ['gate', 'مشرف البوابة'], ['admin', 'إدارة']])}</select>`)}
+    <div class="field"><label>النقاط التي يشرف عليها</label>
+      <div class="checks">${POINTS.map(p => `<label><input type="checkbox" class="efpt" value="${p.id}"
+        ${(s.points || []).includes(p.id) ? 'checked' : ''}> ${esc(p.name)}</label>`).join('')}</div></div>
+    ${field('الحالة', `<select id="ef_active">${sel(s.active ? 1 : 0, [[1, 'نشط'], [0, 'موقوف — لا يستطيع الدخول']])}</select>`)}
+    ${panelActs(() => saveStaff(s.id))}`);
+}
+async function saveStaff(id) {
+  const points = [...document.querySelectorAll('.efpt:checked')].map(c => Number(c.value));
+  try {
+    await api('/admin/staff/' + id, { method:'PATCH', body:{
+      full_name:$('ef_name').value, role:$('ef_role').value, points,
+      active:$('ef_active').value === '1' } });
+    closeModal(); tab('staff'); say('تم الحفظ', true);
+  } catch (e) { msay(e.message); }
 }
 async function resetPass(id) {
-  const password = prompt('كلمة المرور الجديدة (٦ أحرف على الأقل):');
+  const s = STAFF.find(x => x.id === id) || {};
+  const password = await UI.ask({ title:'كلمة مرور جديدة', text:s.full_name || '',
+    label:'كلمة المرور (٦ أحرف على الأقل)', type:'password', min:6, dir:'ltr',
+    minMsg:'كلمة المرور قصيرة (٦ أحرف على الأقل)', ok:'تغيير' });
   if (!password) return;
   try { await api(`/admin/staff/${id}/password`, { method:'POST', body:{ password } });
         say('تم تغيير كلمة المرور', true); }
   catch (e) { say(e.message); }
 }
 async function delStaff(id) {
-  if (!confirm('حذف هذا الحساب؟')) return;
+  const s = STAFF.find(x => x.id === id) || {};
+  if (!await UI.confirm(`حذف حساب ${s.full_name || ''}؟ لن يستطيع الدخول بعد الآن.`,
+                        { title:'حذف حساب', ok:'حذف', danger:true })) return;
   try { await api('/admin/staff/' + id, { method:'DELETE' }); tab('staff'); }
   catch (e) { say(e.message); }
 }
