@@ -1063,14 +1063,15 @@ RENDER.staff = async () => {
           <option value="floor">مشرف نقطة انتظار</option>
           <option value="gate">مشرف البوابة</option>
           <option value="admin">إدارة</option></select></div>
-        <div><label>كلمة المرور</label><input id="st_pass" type="password"></div>
+        <div><label>كلمة مرور مؤقتة</label><input id="st_pass" type="text" dir="ltr" autocomplete="off"></div>
         <div><button class="b" data-click="addStaff">إضافة مشرف</button></div>
       </div>
       <label style="margin-top:14px">النقاط التي يشرف عليها</label>
       <div class="checks">${POINTS.map(p =>
         `<label><input type="checkbox" class="stpt" value="${p.id}"> ${esc(p.name)}</label>`).join('')
         || '<span class="muted">أضف نقاط الانتظار أولًا.</span>'}</div>
-      <div class="hint">لكل مشرفة حساب باسمها. الدخول ممكن من أي جهاز، والسجل يحفظ من نفّذ كل عملية.</div>
+      <div class="hint">لكل مشرفة حساب باسمها. كلمة المرور هنا مؤقتة: أرسلها لها، وعند أول دخول يُطلب منها اختيار كلمة مرور خاصة بها.
+        الدخول ممكن من أي جهاز، والسجل يحفظ من نفّذ كل عملية.</div>
     </div>
 
     <div class="card">
@@ -1081,7 +1082,9 @@ RENDER.staff = async () => {
         <td>${esc(s.full_name)}</td>
         <td>${s.role === 'admin' ? 'إدارة' : s.role === 'gate' ? 'البوابة' : 'نقطة انتظار'}</td>
         <td>${(s.points || []).map(id => esc((POINTS.find(p => p.id === id) || {}).name || '—')).join('، ') || '—'}</td>
-        <td>${s.active ? '<span class="chip ok">نشط</span>' : '<span class="chip off">موقوف</span>'}</td>
+        <td>${!s.active ? '<span class="chip off">موقوف</span>'
+             : s.must_change_password ? '<span class="chip warn">بانتظار تغيير كلمة المرور</span>'
+             : '<span class="chip ok">نشط</span>'}</td>
         <td><div class="row-acts">
           <button class="b ghost sm" data-click="editStaff" data-args="${s.id}">تعديل</button>
           <button class="b ghost sm" data-click="resetPass" data-args="${s.id}">كلمة مرور</button>
@@ -1097,7 +1100,8 @@ async function addStaff() {
     await api('/admin/staff', { method:'POST', body:{
       full_name:$('st_name').value, username:$('st_user').value,
       role:$('st_role').value, password:$('st_pass').value, points } });
-    tab('staff');
+    await tab('staff');
+    say('تمت إضافة الحساب — أرسل له اسم المستخدم وكلمة المرور المؤقتة؛ سيختار كلمة مرور خاصة عند أول دخول', true);
   } catch (e) { say(e.message); }
 }
 function editStaff(id) {
@@ -1124,12 +1128,13 @@ async function saveStaff(id) {
 }
 async function resetPass(id) {
   const s = STAFF.find(x => x.id === id) || {};
-  const password = await UI.ask({ title:'كلمة مرور جديدة', text:s.full_name || '',
-    label:'كلمة المرور (٦ أحرف على الأقل)', type:'password', min:6, dir:'ltr',
+  const password = await UI.ask({ title:'كلمة مرور مؤقتة جديدة',
+    text:`${s.full_name || ''} — سيخرج من كل الأجهزة، وعند دخوله التالي يُطلب منه اختيار كلمة مرور خاصة به.`,
+    label:'كلمة المرور المؤقتة (٦ أحرف على الأقل)', type:'text', min:6, dir:'ltr',
     minMsg:'كلمة المرور قصيرة (٦ أحرف على الأقل)', ok:'تغيير' });
   if (!password) return;
   try { await api(`/admin/staff/${id}/password`, { method:'POST', body:{ password } });
-        say('تم تغيير كلمة المرور', true); }
+        tab('staff'); say('تم — أرسل له كلمة المرور المؤقتة', true); }
   catch (e) { say(e.message); }
 }
 async function delStaff(id) {
@@ -1302,7 +1307,8 @@ async function saveSettings() {
 }
 
 /* ---------- boot ---------- */
-function start(me) {
+async function start(me) {
+  if (me.must_change_password) await UI.forcePasswordChange();
   ME = me;
   $('meName').textContent = me.name;
   $('meRole').textContent = 'مدير النظام';

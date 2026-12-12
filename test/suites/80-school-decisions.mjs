@@ -4,6 +4,7 @@
  *     gate and admin only
  *   · a forgotten PIN is reset properly: old PIN dead, every phone signed out
  *   · the daily record is kept two school years, then deleted nightly
+ *   · a password an admin sets is temporary: changed at first login
  */
 import bcrypt from 'bcryptjs';
 
@@ -79,4 +80,33 @@ export default async function ({ sql, actor, ok, head }) {
   ok((await sql.query('SELECT count(*)::int n FROM guardian_students WHERE student_id = $1', [kid.id])).rows[0].n === 1, 'and so is who may collect them');
   ok((await pruneHistory(client, '30')).attendance === 0, 'a period under a year is treated as a year — last year survives');
   ok(await pruneHistory(client, '0') === null, '0 keeps everything');
+
+  head('temporary passwords from the admin');
+  const made = await A('/api/admin/staff', { method: 'POST', body: { username: 'mona', full_name: 'منى سعيد', role: 'floor', password: 'temp123', points: [2] } });
+  ok(made.status === 200 && made.data.must_change_password === true, 'a new account starts with a temporary password');
+  const M1 = actor(), M2 = actor();
+  const li = await M1('/api/staff/login', { method: 'POST', body: { username: 'mona', password: 'temp123' } });
+  await M2('/api/staff/login', { method: 'POST', body: { username: 'mona', password: 'temp123' } });
+  ok(li.status === 200 && li.data.must_change_password === true, 'login says the password must be changed');
+  ok((await M1('/api/me')).data?.must_change_password === true, '/api/me says so too');
+  for (const path of ['/api/staff/points', '/api/staff/queue?point_id=2', '/api/staff/classes'])
+    ok((await M1(path)).status === 403 && (await M1(path)).data?.error === 'must_change_password', `${path} is closed until then`);
+  const change = body => M1('/api/staff/password', { method: 'POST', body });
+  ok((await change({ current: 'wrong', password: 'NewPass2026' })).data?.error === 'wrong_current_password', 'the temporary password must be given');
+  ok((await change({ current: 'temp123', password: 'short' })).data?.error === 'weak_own_password', 'fewer than 8 characters refused');
+  ok((await change({ current: 'temp123', password: 'temp123' })).data?.error === 'weak_own_password', 'keeping the temporary one is refused');
+  ok((await change({ current: 'temp123', password: 'mona2026xx' })).data?.error === 'password_has_username', 'containing the username refused');
+  ok((await change({ current: 'temp123', password: 'Garden-2026' })).status === 200, 'a good password is accepted');
+  ok((await M1('/api/staff/points')).status === 200, 'and the system opens, in the same session');
+  ok((await M2('/api/staff/points')).status === 401, 'other devices signed in with the temporary password are signed out');
+  ok((await actor()('/api/staff/login', { method: 'POST', body: { username: 'mona', password: 'temp123' } })).status === 401, 'the temporary password no longer works');
+  ok((await A('/api/admin/staff')).data.find(x => x.username === 'mona')?.must_change_password === false, 'the admin list shows it was changed');
+
+  const mona = (await A('/api/admin/staff')).data.find(x => x.username === 'mona');
+  await A(`/api/admin/staff/${mona.id}/password`, { method: 'POST', body: { password: 'reset99' } });
+  ok((await M1('/api/staff/points')).status === 401, 'an admin reset signs her out everywhere');
+  const M3 = actor();
+  ok((await M3('/api/staff/login', { method: 'POST', body: { username: 'mona', password: 'reset99' } })).data?.must_change_password === true,
+    'and the reset password is temporary again');
+  ok((await A('/api/admin/staff/999999/password', { method: 'POST', body: { password: 'whatever1' } })).status === 404, 'resetting an unknown account is a 404');
 }

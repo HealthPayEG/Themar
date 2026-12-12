@@ -1,5 +1,6 @@
 import express from 'express';
 import cookieParser from 'cookie-parser';
+import bcrypt from 'bcryptjs';
 import { q, tx } from './db.js';
 import { expireStaleRequests, pruneHistory, readSettings } from './rules.js';
 import { admin } from './admin.js';
@@ -89,7 +90,33 @@ app.post('/api/staff/login', route(async (req, res) => {
   const hours = 14;
   const token = await createSession({ staff_id: s.id, hours, ua: req.get('user-agent') });
   setSessionCookie(res, token, hours);
-  res.json({ id: s.id, name: s.full_name, role: s.role, floors: s.floors, points: s.points });
+  res.json({ id: s.id, name: s.full_name, role: s.role, floors: s.floors, points: s.points,
+             must_change_password: !!s.must_change_password });
+}));
+
+/* Staff choose their own password. Required before anything else when the
+   current one was set by an admin (new account or reset). Other sessions of
+   the account are signed out; this one stays. */
+const MIN_OWN_PASSWORD = 8;
+app.post('/api/staff/password', route(async (req, res) => {
+  const u = await currentUser(req);
+  if (!u?.staff_id) return res.status(401).json({ error: 'unauthorized' });
+  if (!throttle('pwchange:' + u.staff_id, 10)) return res.status(429).json({ error: 'too_many_attempts' });
+  const current = String(req.body?.current || ''), next = String(req.body?.password || '');
+  const { rows: [s] } = await q('SELECT password_hash FROM staff WHERE id = $1::int', [u.staff_id]);
+  if (!s || !(await bcrypt.compare(current, s.password_hash)))
+    return res.status(400).json({ error: 'wrong_current_password' });
+  if (next.length < MIN_OWN_PASSWORD) return res.status(400).json({ error: 'weak_own_password' });
+  if (next === current) return res.status(400).json({ error: 'same_password' });
+  if (u.username && next.toLowerCase().includes(u.username.toLowerCase()))
+    return res.status(400).json({ error: 'password_has_username' });
+  await tx(async c => {
+    await c.query(`UPDATE staff SET password_hash = $2, must_change_password = false, password_changed_at = now()
+                    WHERE id = $1::int`, [u.staff_id, await bcrypt.hash(next, 10)]);
+    await c.query(`UPDATE sessions SET revoked_at = now()
+                    WHERE staff_id = $1::int AND id <> $2::int AND revoked_at IS NULL`, [u.staff_id, u.session_id]);
+  });
+  res.json({ ok: true });
 }));
 
 app.post('/api/logout', route(async (req, res) => {
@@ -103,7 +130,8 @@ app.get('/api/me', route(async (req, res) => {
   const u = await currentUser(req);
   if (!u) return res.status(401).json({ error: 'unauthorized' });
   res.json({ staff: !!u.staff_id, name: u.staff_name || u.guardian_name,
-             role: u.role, floors: u.floors, points: u.points });
+             role: u.role, floors: u.floors, points: u.points,
+             must_change_password: !!u.must_change_password });
 }));
 
 app.use('/api/admin', admin);

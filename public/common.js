@@ -55,7 +55,7 @@ const UI = (() => {
 .ui-btn.danger{background:var(--alert,#C0442F)}
 .ui-btn.go{background:var(--go,#17855A)}
 .ui-btn.sm{padding:7px 12px;font-size:13.5px;flex:0 0 auto}`;
-  let root, sheet, done = null;
+  let root, sheet, done = null, locked = false;
 
   function mount() {
     if (root) return;
@@ -63,18 +63,20 @@ const UI = (() => {
     root = document.createElement('div'); root.className = 'ui-modal';
     root.innerHTML = '<div class="ui-sheet" role="dialog" aria-modal="true"></div>';
     sheet = root.firstChild;
-    root.addEventListener('click', e => { if (e.target === root) close(); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && root.classList.contains('on')) close(); });
+    root.addEventListener('click', e => { if (e.target === root && !locked) close(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !locked && root.classList.contains('on')) close(); });
     document.body.appendChild(root);
   }
-  function open(html) {
+  /* locked: a step that must be completed — no closing by tapping outside or Escape */
+  function open(html, opts = {}) {
     mount(); finish(undefined);
+    locked = !!opts.locked;
     sheet.innerHTML = html; root.classList.add('on'); sheet.scrollTop = 0;
     return sheet;
   }
   /* resolves whatever dialog is waiting, then hides */
   function finish(v) { const d = done; done = null; if (d) d(v); }
-  function close(v = null) { finish(v); if (root) { root.classList.remove('on'); sheet.innerHTML = ''; } }
+  function close(v = null) { finish(v); locked = false; if (root) { root.classList.remove('on'); sheet.innerHTML = ''; } }
   const wait = () => new Promise(r => { done = r; });
   const err = (t) => { const e = sheet.querySelector('.ui-err'); if (e) { e.textContent = t; e.classList.add('on'); } };
 
@@ -123,7 +125,62 @@ const UI = (() => {
     return p.then(v => (typeof v === 'string' ? v : null));
   }
 
-  return { open, close, confirm, alert, ask, err, get sheet() { mount(); return sheet; } };
+  /*
+   * Staff whose password was set by an admin choose their own before
+   * anything else; the server refuses every other staff call until then.
+   * Resolves once the new password is saved.
+   */
+  const PW_ERR = {
+    wrong_current_password: 'كلمة المرور الحالية غير صحيحة',
+    weak_own_password: 'كلمة المرور الجديدة قصيرة — ٨ أحرف على الأقل',
+    same_password: 'اختر كلمة مرور مختلفة عن المؤقتة',
+    password_has_username: 'لا تستخدم اسم المستخدم داخل كلمة المرور',
+    too_many_attempts: 'محاولات كثيرة — انتظر قليلًا ثم حاول'
+  };
+  function forcePasswordChange() {
+    open(`<h2>اختر كلمة مرور خاصة بك</h2>
+      <div class="ui-sub">كلمة المرور الحالية مؤقتة من الإدارة. اختر كلمة مرور جديدة لا يعرفها غيرك
+        (٨ أحرف على الأقل) قبل المتابعة.</div>
+      <div class="ui-err"></div>
+      <div class="ui-field"><label class="ui-l" for="pw_cur">كلمة المرور الحالية (المؤقتة)</label>
+        <input id="pw_cur" type="password" autocomplete="current-password" dir="ltr"></div>
+      <div class="ui-field"><label class="ui-l" for="pw_new">كلمة المرور الجديدة</label>
+        <input id="pw_new" type="password" autocomplete="new-password" dir="ltr"></div>
+      <div class="ui-field"><label class="ui-l" for="pw_new2">أعد كتابة كلمة المرور الجديدة</label>
+        <input id="pw_new2" type="password" autocomplete="new-password" dir="ltr"></div>
+      <div class="ui-acts"><button class="ui-btn" data-v="save">حفظ ومتابعة</button>
+        <button class="ui-btn ghost" data-v="out">تسجيل الخروج</button></div>`, { locked: true });
+    const $f = id => sheet.querySelector('#' + id);
+    setTimeout(() => $f('pw_cur')?.focus(), 50);
+    return new Promise(resolve => {
+      const save = async () => {
+        const cur = $f('pw_cur').value, nw = $f('pw_new').value, nw2 = $f('pw_new2').value;
+        if (nw.length < 8) return err(PW_ERR.weak_own_password);
+        if (nw !== nw2) return err('كلمتا المرور الجديدتان غير متطابقتين');
+        const btn = sheet.querySelector('[data-v="save"]'); btn.disabled = true;
+        try {
+          const r = await fetch('/api/staff/password', { method: 'POST',
+            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ current: cur, password: nw }) });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) { btn.disabled = false; return err(PW_ERR[d.error] || 'تعذّر الحفظ — حاول مرة أخرى'); }
+          close(true); resolve();
+        } catch (e) { btn.disabled = false; err('تعذّر الاتصال — حاول مرة أخرى'); }
+      };
+      sheet.querySelector('[data-v="save"]').addEventListener('click', save);
+      $f('pw_new2').addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
+      sheet.querySelector('[data-v="out"]').addEventListener('click', async () => {
+        await fetch('/api/logout', { method: 'POST' }).catch(() => {}); location.reload();
+      });
+    });
+  }
+  /* for pages that already hold a session: ask the server, change if needed */
+  async function ensureOwnPassword() {
+    const me = await fetch('/api/me').then(r => (r.ok ? r.json() : null)).catch(() => null);
+    if (me?.staff && me.must_change_password) await forcePasswordChange();
+  }
+
+  return { open, close, confirm, alert, ask, err, forcePasswordChange, ensureOwnPassword,
+           get sheet() { mount(); return sheet; } };
 })();
 
 /*

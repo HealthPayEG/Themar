@@ -458,7 +458,7 @@ admin.post('/guardians/:id/token', async (req, res) => {
 admin.get('/staff', async (req, res) => {
   try {
     const { rows } = await q(
-      `SELECT id, username, full_name, role, points, active, created_at
+      `SELECT id, username, full_name, role, points, active, created_at, must_change_password, password_changed_at
          FROM staff WHERE deleted_at IS NULL ORDER BY role, full_name`);
     res.json(rows);
   } catch (e) { fail(res, e); }
@@ -478,8 +478,8 @@ admin.post('/staff', async (req, res) => {
     if (password.length < 6) return bad(res, 'weak_password');
 
     const { rows } = await q(
-      `INSERT INTO staff (username, full_name, role, password_hash, points)
-       VALUES ($1,$2,$3,$4,$5) RETURNING id, username, full_name, role, points, active`,
+      `INSERT INTO staff (username, full_name, role, password_hash, points, must_change_password)
+       VALUES ($1,$2,$3,$4,$5, true) RETURNING id, username, full_name, role, points, active, must_change_password`,
       [username, name, role, await bcrypt.hash(password, 10), points]);
     res.json(rows[0]);
   } catch (e) {
@@ -522,8 +522,10 @@ admin.post('/staff/:id/password', async (req, res) => {
     const password = String(req.body?.password || '');
     if (password.length < 6) return bad(res, 'weak_password');
     await tx(async c => {
-      await c.query('UPDATE staff SET password_hash=$2 WHERE id=$1',
+      /* a password the admin typed is temporary: the person chooses their own at next login */
+      const { rowCount } = await c.query('UPDATE staff SET password_hash = $2, must_change_password = true WHERE id = $1::int AND deleted_at IS NULL',
         [req.params.id, await bcrypt.hash(password, 10)]);
+      if (!rowCount) refuse(404, 'not_found');
       await c.query('UPDATE sessions SET revoked_at=now() WHERE staff_id=$1 AND revoked_at IS NULL',
         [req.params.id]);
     });

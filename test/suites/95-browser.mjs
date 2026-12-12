@@ -171,6 +171,26 @@ export default async function ({ sql, actor, base, ok, head }) {
     await ctx.close();
   }
 
+  head('a new supervisor chooses her own password');
+  {
+    await A('/api/admin/staff', { method: 'POST', body: { username: 'huda', full_name: 'هدى علي', role: 'floor', password: 'temp456', points: [2] } });
+    const { ctx, page, clean } = await phone();
+    await page.goto(base + '/staff');
+    await page.fill('#u', 'huda'); await page.fill('#p', 'temp456'); await page.keyboard.press('Enter');
+    await page.waitForSelector('#pw_cur');
+    await page.keyboard.press('Escape'); await page.mouse.click(10, 10); await settle(page);
+    ok(await page.locator('#pw_cur').isVisible(), 'the change cannot be skipped');
+    await page.fill('#pw_cur', 'temp456'); await page.fill('#pw_new', 'Garden-2026!'); await page.fill('#pw_new2', 'Garden-2026');
+    await page.locator('.ui-acts').getByText('حفظ ومتابعة').click(); await settle(page);
+    ok((await page.locator('.ui-err').innerText()).includes('غير متطابقتين'), 'mismatched new passwords are caught');
+    await page.fill('#pw_new2', 'Garden-2026!');
+    await page.locator('.ui-acts').getByText('حفظ ومتابعة').click();
+    await page.waitForSelector('#meName'); await page.waitForTimeout(600);
+    ok((await page.locator('#meName').innerText()).includes('هدى'), 'then the supervisor screen opens');
+    await clean('first-login password change');
+    await ctx.close();
+  }
+
   head('point supervisor');
   {
     const { ctx, page, clean } = await phone();

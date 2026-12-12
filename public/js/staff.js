@@ -74,6 +74,7 @@ function mode(m) {
 }
 
 async function boot() {
+  await UI.ensureOwnPassword();   /* a temporary password from the admin is changed first */
   const info = await api('/staff/points');
   ME = info;
   POINTS = info.points || [];

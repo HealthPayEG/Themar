@@ -27,7 +27,7 @@ export async function currentUser(req) {
   const { rows } = await q(
     `SELECT s.id AS session_id, s.staff_id, s.guardian_id,
             st.username, st.full_name AS staff_name, st.role, st.floors, st.points,
-            st.active AS staff_active, st.deleted_at,
+            st.active AS staff_active, st.deleted_at, st.must_change_password,
             g.full_name AS guardian_name, g.active AS guardian_active
        FROM sessions s
        LEFT JOIN staff st ON st.id = s.staff_id
@@ -49,6 +49,9 @@ export function requireStaff(...roles) {
       const u = await currentUser(req);
       if (!u?.staff_id) return res.status(401).json({ error: 'unauthorized' });
       if (roles.length && !roles.includes(u.role)) return res.status(403).json({ error: 'forbidden' });
+      /* a temporary password set by an admin opens nothing but the change
+         itself (POST /api/staff/password), /api/me and logout */
+      if (u.must_change_password) return res.status(403).json({ error: 'must_change_password' });
       req.user = u;
       next();
     } catch (e) { next(e); }
