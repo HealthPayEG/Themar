@@ -158,6 +158,11 @@ export default async function ({ sql, actor, base, ok, head }) {
     await page.fill('#u', 'gate'); await page.fill('#p', 'secret123'); await page.keyboard.press('Enter');
     await page.waitForSelector('#app', { state: 'visible' }); await settle(page);
     await page.click('#m-att'); await settle(page);
+    const first = page.locator('#view .item').first();
+    await first.getByText('متأخر').click(); await settle(page);
+    ok(await page.locator('#view .item').first().locator('button.on-l').count() === 1, 'tap a status: it is marked');
+    await page.locator('#view .item').first().getByText('متأخر').click(); await settle(page);
+    ok(await page.locator('#view .item').first().locator('button[class^="on-"]').count() === 0, 'tap it again: the mark is cleared');
     await page.click('#m-find'); await settle(page);
     await page.locator('#view input, #pick input').first().fill('البراء'); await page.waitForTimeout(700);
     ok((await page.locator('#view').innerText()).includes('أحمد عادل'), 'search shows who may collect');

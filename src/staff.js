@@ -3,11 +3,12 @@ import { q, tx, logEvent } from './db.js';
 import { requireStaff, only } from './auth.js';
 import {
   TODAY, str, toId, bad, fail, refuse, ACTIVE_LINK, isAuthorised,
-  createPickupRequest, closeIfDone, recordDeparture, readSettings
+  createPickupRequest, closeIfDone, recordDeparture, readSettings, idParams
 } from './rules.js';
 
 export const staff = express.Router();
 staff.use(requireStaff('admin', 'floor', 'gate'));
+idParams(staff, 'studentId');
 
 /*
  * Who may do what — enforced here, not by which buttons a screen shows.
@@ -289,6 +290,21 @@ staff.post('/attendance', async (req, res) => {
       return late;
     });
     res.json({ ok: true, minutes_late: late });
+  } catch (e) { fail(res, e); }
+});
+
+/* undo a mark made by mistake: the student goes back to «not marked» today */
+staff.delete('/attendance/:studentId', async (req, res) => {
+  try {
+    const cleared = await tx(async c => {
+      const { rows: [r] } = await c.query(
+        `DELETE FROM attendance WHERE student_id = $1::int AND day = ${TODAY} RETURNING status`,
+        [req.params.studentId]);
+      if (r) await logEvent(c, { student_id: Number(req.params.studentId), actor_type: 'staff',
+        actor_id: req.user.staff_id, event: 'attendance_cleared', detail: { was: r.status } });
+      return r?.status || null;
+    });
+    res.json({ ok: true, cleared });
   } catch (e) { fail(res, e); }
 });
 

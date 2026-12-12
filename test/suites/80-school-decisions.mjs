@@ -124,4 +124,15 @@ export default async function ({ sql, actor, ok, head }) {
   ok((await B2('/api/admin/students')).data?.error === 'must_change_password', 'admin pages stay closed until he chooses his own');
   ok((await B2('/api/staff/password', { method: 'POST', body: { current: 'reset222', password: 'Boss-new-2026' } })).status === 200, 'he chooses a new one');
   ok((await B2('/api/admin/students')).status === 200, 'and the admin pages open');
+
+  head('a mis-tapped attendance mark can be cleared');
+  const att = () => sql.query(`SELECT status FROM attendance WHERE student_id = $1 AND day = cairo_today()`, [kid.id]).then(r => r.rows[0]?.status);
+  await F('/api/staff/attendance', { method: 'POST', body: { student_id: kid.id, status: 'late' } });
+  ok(await att() === 'late', 'marked late');
+  const cl = await F(`/api/staff/attendance/${kid.id}`, { method: 'DELETE' });
+  ok(cl.status === 200 && cl.data.cleared === 'late' && await att() === undefined, 'cleared back to «not marked»');
+  ok((await F(`/api/staff/attendance/${kid.id}`, { method: 'DELETE' })).data?.cleared === null, 'clearing twice is harmless');
+  ok((await F('/api/staff/attendance/abc', { method: 'DELETE' })).status === 400, 'a bad id is a 400');
+  const { rows: [ev] } = await sql.query(`SELECT detail FROM events WHERE student_id = $1 AND event = 'attendance_cleared'`, [kid.id]);
+  ok(ev?.detail?.was === 'late', 'the clearing is recorded with what it replaced');
 }

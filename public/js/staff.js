@@ -112,6 +112,7 @@ async function renderAtt() {
     '<div class="empty"><b>لا توجد فصول</b><p>تُضاف الفصول من لوحة الإدارة.</p></div>';
 
   const rows = await api('/staff/attendance?class_id=' + SELCLASS).catch(() => []);
+  ATT = Object.fromEntries(rows.map(r => [r.id, r.status || null]));
   const unmarked = rows.filter(r => !r.status).length;
 
   $('view').innerHTML = `
@@ -119,6 +120,7 @@ async function renderAtt() {
       ${unmarked ? `<button data-click="allPresent" style="border:0;background:none;
         color:var(--go);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer">
         تسجيل الكل حاضر</button>` : ''}</div>
+    <div class="count" style="margin-top:-4px">للتراجع عن اختيار: اضغط الحالة نفسها مرة أخرى.</div>
     ${rows.map(r => `<div class="item">
       <div class="nm">${esc(r.full_name)}</div>
       <div class="meta">${esc(r.class_code)}${r.marked_at ? ' · سُجّل ' + time(r.marked_at) : ''}</div>
@@ -131,9 +133,14 @@ async function renderAtt() {
     || '<div class="empty"><b>لا يوجد طلاب في هذا الفصل</b></div>'}`;
 }
 
+/* tapping the highlighted status again clears it (a mis-tap is undone in one press) */
+let ATT = {};
 async function setAtt(id, status) {
-  try { await api('/staff/attendance', { method:'POST', body:{ student_id:id, status } }); renderAtt(); }
-  catch (e) { say(e.message); }
+  try {
+    if (ATT[id] === status) await api('/staff/attendance/' + id, { method:'DELETE' });
+    else await api('/staff/attendance', { method:'POST', body:{ student_id:id, status } });
+    renderAtt();
+  } catch (e) { say(e.message); }
 }
 async function allPresent() {
   const rows = await api('/staff/attendance?class_id=' + SELCLASS).catch(() => []);
