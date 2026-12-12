@@ -109,4 +109,19 @@ export default async function ({ sql, actor, ok, head }) {
   ok((await M3('/api/staff/login', { method: 'POST', body: { username: 'mona', password: 'reset99' } })).data?.must_change_password === true,
     'and the reset password is temporary again');
   ok((await A('/api/admin/staff/999999/password', { method: 'POST', body: { password: 'whatever1' } })).status === 404, 'resetting an unknown account is a 404');
+
+  head('an admin whose password another admin resets');
+  const boss = (await A('/api/admin/staff', { method: 'POST', body: { username: 'boss2', full_name: 'مدير ثان', role: 'admin', password: 'first111' } })).data;
+  const B = actor();
+  await B('/api/staff/login', { method: 'POST', body: { username: 'boss2', password: 'first111' } });
+  await B('/api/staff/password', { method: 'POST', body: { current: 'first111', password: 'Boss-own-2026' } });
+  ok((await B('/api/admin/stats')).status !== 403, 'with his own password the admin pages work');
+  await A(`/api/admin/staff/${boss.id}/password`, { method: 'POST', body: { password: 'reset222' } });
+  ok((await B('/api/admin/students')).status === 401, 'the reset signs him out');
+  const B2 = actor();
+  const li2 = await B2('/api/staff/login', { method: 'POST', body: { username: 'boss2', password: 'reset222' } });
+  ok(li2.data?.must_change_password === true, 'the reset password is temporary for an admin too');
+  ok((await B2('/api/admin/students')).data?.error === 'must_change_password', 'admin pages stay closed until he chooses his own');
+  ok((await B2('/api/staff/password', { method: 'POST', body: { current: 'reset222', password: 'Boss-new-2026' } })).status === 200, 'he chooses a new one');
+  ok((await B2('/api/admin/students')).status === 200, 'and the admin pages open');
 }

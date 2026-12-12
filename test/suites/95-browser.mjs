@@ -191,6 +191,47 @@ export default async function ({ sql, actor, base, ok, head }) {
     await ctx.close();
   }
 
+  head('an admin after a reset');
+  {
+    await sql.query(`INSERT INTO staff (username, full_name, role, password_hash, must_change_password)
+                     VALUES ('admin2', 'مدير ثان', 'admin', $1, true)`, [await bcrypt.hash('reset333', 10)]);
+    const { ctx, page, clean } = await phone();
+    await page.goto(base + '/admin');
+    await page.fill('#u', 'admin2'); await page.fill('#p', 'reset333'); await page.keyboard.press('Enter');
+    await page.waitForSelector('#pw_cur');
+    ok(!(await page.locator('#app').evaluate(e => e.classList.contains('on'))), 'the admin page waits behind the change');
+    await page.fill('#pw_cur', 'reset333'); await page.fill('#pw_new', 'Nile-2026!'); await page.fill('#pw_new2', 'Nile-2026!');
+    await page.locator('.ui-acts').getByText('حفظ ومتابعة').click();
+    await page.waitForSelector('#app.on'); await settle(page);
+    ok((await page.locator('#view').innerText()).length > 0, 'then the admin page opens');
+    await clean('admin first login after reset');
+    await ctx.close();
+  }
+
+  head('a new admin, then an admin whose password was reset');
+  {
+    const made = (await A('/api/admin/staff', { method: 'POST', body: { username: 'sara', full_name: 'سارة محمود', role: 'admin', password: 'temp789' } })).data;
+    const adminLogin = async (pw, label) => {
+      const { ctx, page, clean } = await phone();
+      await page.goto(base + '/admin');
+      await page.fill('#u', 'sara'); await page.fill('#p', pw); await page.keyboard.press('Enter');
+      await page.waitForSelector('#pw_cur', { timeout: 8000 }).catch(() => {});
+      ok(await page.locator('#pw_cur').isVisible(), `${label}: asked to choose a password before anything else`);
+      ok(!(await page.locator('#app').evaluate(el => el.classList.contains('on'))), `${label}: the admin page stays closed meanwhile`);
+      return { ctx, page, clean };
+    };
+    let t = await adminLogin('temp789', 'new admin');
+    await t.page.fill('#pw_cur', 'temp789'); await t.page.fill('#pw_new', 'Orchard-77'); await t.page.fill('#pw_new2', 'Orchard-77');
+    await t.page.locator('.ui-acts').getByText('حفظ ومتابعة').click();
+    await t.page.waitForSelector('#app.on', { timeout: 8000 });
+    ok(true, 'new admin: the admin page opens after the change');
+    await t.clean('new admin first login'); await t.ctx.close();
+
+    await A(`/api/admin/staff/${made.id}/password`, { method: 'POST', body: { password: 'again123' } });
+    t = await adminLogin('again123', 'admin after a reset');
+    await t.clean('admin after a reset'); await t.ctx.close();
+  }
+
   head('point supervisor');
   {
     const { ctx, page, clean } = await phone();
